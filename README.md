@@ -4,9 +4,28 @@
 
 Kavach asks the person carrying the phone to check in when a journey changes unexpectedly or the phone registers a possible fall. The person can dismiss the prompt or request help. If a cloud-registered check-in goes unanswered, Kavach alerts a trusted contact chosen in advance.
 
-**Status** · Design and build plan only · Two developers · One weekend, two days maximum
+**Status** · Day 1 mobile prototype with local fixtures · Two developers · One weekend, two days maximum
 
 [Features](#features) · [Architecture](#aws-architecture) · [API](#integration-contract) · [Two-day plan](#week-1--two-day-build) · [Demo](#demo-script) · [Release checks](#acceptance-tests)
+
+## Run the Day 1 demo
+
+Use Node 22.23 or newer in the 22.x line. From the repository root, run
+
+```sh
+cd mobile
+npm ci
+npm run web
+```
+
+For Android, run `npm start` and open the QR code with an Expo Go version compatible with SDK 58. No AWS account, API credentials or GPS permissions are needed for the mock build.
+
+1. Tap **Usual route** to open the scenario picker. Choose **Unexpected detour**, allow check-ins, then tap **Start trip**.
+2. Watch the marker leave the purple corridor. Each 850 ms advances the synthetic clock by ten seconds. The check-in uses a real 30-second countdown.
+3. Choose **I'm safe** to continue, **End trip** to cancel, or **Get help** to simulate an immediate alert. Letting the countdown expire also simulates an alert. No message leaves the device. Reloading clears the session.
+4. Compare **Traffic diversion**, **Unknown traffic** and **Weak GPS**. The dashed route is the known alternate. All map geometry and the contact are fictional.
+
+Run `npm test`, `npm run typecheck` and `npm run lint` inside mobile. The detector uses local metre-scaled coordinates in [route.ts](mobile/src/route.ts). The adapter in [api.ts](mobile/src/api.ts) matches the commute subset of the contract below. Keep the mock as the default until a JWT-backed adapter, retry handling, recipient verification and live-mode labels are tested together. The app currently has no sign-in, remote timer, background tracking, motion monitoring or Civic view.
 
 ## What we want to prove
 
