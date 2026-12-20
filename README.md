@@ -1,23 +1,40 @@
 # Kavach
 
-Kavach is an opt-in Android safety companion that asks users to check in after a sustained route detour or a possible fall. The Ghar interface uses illustrated Bengaluru scenes, a route map and a clear countdown.
+**An opt-in Android safety companion for everyday journeys.**
 
-## Demo
+Kavach gives commuters and older adults a simple way to check in after a sustained route deviation or a possible fall. The Android app uses GPS and motion sensors, with a user-started foreground service that keeps an ongoing notification visible during monitoring.
 
-- **SafeRoute** records a usual GPS route and follows it during a user-started session. A sustained deviation can trigger a check-in.
-- **Sahara** reads phone motion sensors and looks for a possible fall.
-- Android shows an ongoing notification during background monitoring. Users can acknowledge a check-in or stop monitoring.
-- The route replay demonstrates traffic warnings and adjustable alert radius. Live phone GPS mode uses the saved route and does not provide live traffic.
+## Features
 
-Experimental detection can miss events or raise false alarms. Kavach is a prototype and cannot summon emergency services. Phone sensor readings stay on the device.
+- **SafeRoute** records a usual walking route and prompts a check-in when the user stays away from it. The route replay also demonstrates traffic warnings and an adjustable alert radius.
+- **Sahara** uses motion readings to identify patterns consistent with a possible fall.
+- **Safety check-in** gives the user 30 seconds to acknowledge with “I’m safe.” Users can stop monitoring at any time.
+- **Ghar** brings illustrated Bengaluru streets, a route map and clear safety controls to the Android interface.
 
-## Stack
+Sensor readings stay on the device. Detection is experimental and can miss events or produce false alarms. Kavach cannot summon emergency services.
 
-The Android app uses Expo, React Native, TypeScript and a native Kotlin foreground service. The backend uses Node.js 22 and a shared check-in service. AWS SAM CLI runs the Lambda handler locally with Docker. The AWS template includes API Gateway, Cognito, DynamoDB, Step Functions and SNS for the hosted workflow.
+## Architecture
 
-## Run Android
+The Android app uses React Native, Expo and TypeScript. A native Kotlin foreground service handles background monitoring.
 
-From the repository root, install Node.js 22 and follow [Android build instructions](docs/android.md). The standalone build includes native monitoring and requires notification permission. GPS sessions also require precise location permission.
+The Node.js 22 backend models sessions, incidents, responses and alert outcomes. The AWS SAM template defines the following cloud resources.
+
+| AWS service | Role |
+| --- | --- |
+| Amazon Cognito | User authentication |
+| Amazon API Gateway | HTTP API |
+| AWS Lambda | Session and incident logic |
+| Amazon DynamoDB | Session and incident state |
+| AWS Step Functions | Check-in deadline workflow |
+| Amazon SNS | Test email notifications |
+| Amazon CloudWatch | Lambda logs |
+| AWS CloudFormation | Infrastructure provisioning through SAM |
+
+The SAM demonstration runs the Lambda handler with local substitutes for state, timing and notification delivery. It demonstrates cancellation and timeout outcomes. The cloud template defines the managed resources for deployment.
+
+## Run the Android app
+
+Use Node.js 22 and an Android development environment. Install dependencies from the repository root.
 
 ```sh
 cd mobile
@@ -27,11 +44,11 @@ npm run lint
 npm test
 ```
 
-For a signed test APK, follow the rebuild instructions in [Android build instructions](docs/android.md). Start background monitoring from the phone sensor controls.
+Follow the [Android build and monitoring guide](docs/android.md) to build a standalone APK and test background sessions. Native monitoring requires an Android build containing the Kavach module.
 
-## Run the backend demo
+## Run the AWS SAM demo
 
-With Docker and AWS SAM CLI installed, run these commands in separate terminals from the repository root.
+With Docker, AWS SAM CLI and Node.js 22 installed, run these commands in separate terminals from the repository root.
 
 ```sh
 bash scripts/start-sam-demo.sh
@@ -41,15 +58,19 @@ bash scripts/start-sam-demo.sh
 node scripts/run-sam-demo.mjs
 ```
 
-The local demo exercises cancellation and a 30-second timeout. It keeps state in memory and logs the test alert. See [SAM demo](docs/sam-demo.md) and [AWS deployment](docs/deployment.md) for details.
+The script exercises an acknowledged check-in and an unanswered check-in. See the [SAM demo guide](docs/sam-demo.md) and [AWS deployment guide](docs/deployment.md) for details.
 
-## Demo materials
+## Project structure
 
-- [Video edit guide](docs/demo-video-2k/Edit-guide.md)
-- [Architecture and demo frames](docs/demo-video-2k/Preview.jpg)
-- [Android monitoring guide](docs/android.md)
+```text
+mobile/       Android app and native monitoring module
+api/          Session and incident service
+infra/        AWS SAM templates
+scripts/      SAM demo and build utilities
+docs/         Android, SAM and deployment guides
+```
 
 ## Team
 
-- **maindevhoon** · Android experience, Ghar interface, native monitoring integration and demo preparation
-- **ajmani-x** · Backend and cloud integration
+- **Devbrat Nayak** — Android experience, native monitoring and SAM development environment
+- **Aryan Ajmani** — Backend implementation and AWS infrastructure
