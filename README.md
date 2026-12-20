@@ -69,8 +69,3 @@ infra/        AWS SAM templates
 scripts/      SAM demo and build utilities
 docs/         Android, SAM and deployment guides
 ```
-
-## Team
-
-- **Devbrat Nayak** — Android experience, native monitoring and SAM development environment
-- **Aryan Ajmani** — Backend implementation and AWS infrastructure
