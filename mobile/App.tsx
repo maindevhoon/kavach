@@ -148,6 +148,7 @@ function Home() {
   const endLabel = t.motion ? "End session" : "End trip";
   const scene = t.motion ? t.sample : labels[t.scenario];
   const gharRoute = (android || Platform.OS === "web") && !t.motion && !civic;
+  const desktopHome = Platform.OS === "web" && !t.active && width >= 900;
   const trafficKm =
     t.scenario === "Traffic" && t.fix.point[1] > route[4][1]
       ? distance(t.fix.point, route.slice(3, 6)) / 1000
@@ -198,13 +199,22 @@ function Home() {
       style={{
         flex: 1,
         backgroundColor: gharRoute ? ghar.paper : "#fff",
-        ...(Platform.OS === "web" ? { width: "100%", maxWidth: 720, alignSelf: "center" } : {}),
+        ...(Platform.OS === "web" && !gharRoute ? s.webPanel : {}),
       }}
     >
       <StatusBar style="dark" />
       {gharRoute ? (
-        <View style={Platform.OS === "web" ? { flex: 1, width: "100%", maxWidth: 720, alignSelf: "center" } : { flex: 1 }}>
-          <GharHeader menu={() => showMenu(true)} />
+        <View
+          style={[
+            { flex: 1 },
+            Platform.OS === "web" && s.webPanel,
+            desktopHome && s.webHome,
+          ]}
+        >
+          <GharHeader
+            menu={() => showMenu(true)}
+            mode={Platform.OS === "web" ? backend : undefined}
+          />
           {t.active ? (
             <GharTrip
               point={t.fix.point}
@@ -220,6 +230,7 @@ function Home() {
             />
           ) : (
             <GharHome
+              desktop={desktopHome}
               scenarioLabel={scene}
               start={() => (t.consent ? void t.start() : ask(true))}
               scenario={() => pick(true)}
@@ -734,7 +745,12 @@ function Home() {
       )}
       {gharRoute && t.pending && (
         <Modal animationType="fade" onRequestClose={() => {}}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: ghar.paper }}>
+          <SafeAreaView
+            style={[
+              { flex: 1, backgroundColor: ghar.paper },
+              Platform.OS === "web" && s.webPanel,
+            ]}
+          >
             <StatusBar style="dark" />
             <GharHeader />
             <GharCheckIn
@@ -851,6 +867,8 @@ export default function App() {
 }
 const row = { flexDirection: "row", alignItems: "center", gap: 10 } as const;
 const s = S.create({
+  webPanel: { width: "100%", maxWidth: 720, alignSelf: "center" },
+  webHome: { maxWidth: 1160, paddingVertical: 16, paddingHorizontal: 18 },
   root: { flex: 1, backgroundColor: "#ecebe6" },
   row,
   between: { ...row, justifyContent: "space-between" },

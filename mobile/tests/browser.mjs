@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -9,6 +10,21 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   await p.goto("http://localhost:8082");
   await wait("Local API");
+  const start = p.getByRole("button", { name: "Start trip" });
+  for (const [width, height] of [
+    [1366, 768],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.getByText("Heading home").waitFor();
+    const button = await start.boundingBox();
+    const tabs = await p.getByRole("button", { name: "Sahara" }).boundingBox();
+    assert(
+      button && tabs && button.y >= 0 && button.y + button.height <= tabs.y,
+      `Start trip should be visible above the navigation at ${width}x${height}`,
+    );
+  }
+  await p.getByRole("button", { name: "Menu" }).click();
   await click("Civic");
   await click("Last week");
   await wait("Hidden · fewer than 10 participants");
@@ -38,10 +54,10 @@ try {
   await click("End session");
   console.log("Motion timeout passed");
   await click("SafeRoute");
-  await click("Usual route");
+  await p.getByRole("button", { name: "Scenario: Usual route" }).click();
   await click("Unexpected detour");
-  await click("Allow simulated check-ins for this trip");
   await click("Start trip");
+  await click("Allow for this trip");
   await wait("Are you okay?");
   await click("Get help");
   await wait("Alert simulated");

@@ -37,7 +37,13 @@ export const ghar = {
 };
 export type Radius = 1 | 2 | 5;
 
-export function GharHeader({ menu }: { menu?: () => void }) {
+export function GharHeader({
+  menu,
+  mode,
+}: {
+  menu?: () => void;
+  mode?: string;
+}) {
   return (
     <View style={s.header}>
       <View style={s.row}>
@@ -50,8 +56,9 @@ export function GharHeader({ menu }: { menu?: () => void }) {
           accessibilityLabel="Menu"
           hitSlop={8}
           onPress={menu}
-          style={s.menu}
+          style={[s.menu, s.row]}
         >
+          {mode && <Text style={s.mode}>{mode}</Text>}
           <Menu color={ghar.ink} size={24} />
         </Pressable>
       )}
@@ -88,6 +95,7 @@ export function GharButton({
 }
 
 export function GharHome({
+  desktop,
   start,
   scenario,
   sahara,
@@ -96,6 +104,7 @@ export function GharHome({
   scenarioLabel,
   error,
 }: {
+  desktop: boolean;
   start: () => void;
   scenario: () => void;
   sahara: () => void;
@@ -104,47 +113,84 @@ export function GharHome({
   scenarioLabel: string;
   error: string;
 }) {
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const web = Platform.OS === "web";
+  const artWidth = Math.min(582, width * 0.47, Math.max(340, height - 185));
+  const artwork = (
+    <Image
+      accessible={false}
+      source={require("../assets/ghar-home.png")}
+      style={[
+        s.art,
+        desktop
+          ? { width: artWidth, height: artWidth * (822 / 900) }
+          : web
+            ? {
+                height: Math.min(
+                  440,
+                  (width - 34) * (822 / 900),
+                  Math.max(135, height - 415),
+                ),
+              }
+            : { flexGrow: 1, height: Math.min(346, height * 0.38) },
+      ]}
+      resizeMode={web ? "contain" : "cover"}
+      fadeDuration={0}
+    />
+  );
+  const controls = (
+    <>
+      <Text
+        accessibilityRole="header"
+        style={[s.title, desktop && s.desktopTitle]}
+      >
+        Good evening,{"\n"}Ananya
+      </Text>
+      {!desktop && artwork}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={"Scenario: " + scenarioLabel}
+        onPress={scenario}
+        style={s.routeCard}
+      >
+        <Route color={ghar.orange} size={25} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.cardTitle}>Heading home</Text>
+          <Text style={s.body}>Indiranagar to Domlur</Text>
+          {web && <Text style={s.scenario}>{scenarioLabel}</Text>}
+        </View>
+        <ChevronRight color={ghar.ink} size={18} />
+      </Pressable>
+      {!!error && (
+        <Text accessibilityRole="alert" style={s.error}>
+          {error}
+        </Text>
+      )}
+      <GharButton press={start} disabled={busy}>
+        <Play color={ghar.paper} fill={ghar.paper} size={19} />
+        <Text style={s.cta}>Start trip</Text>
+      </GharButton>
+    </>
+  );
   return (
     <>
       <ScrollView
-        contentContainerStyle={[s.content, { flexGrow: 1 }]}
+        contentContainerStyle={[
+          s.content,
+          { flexGrow: 1 },
+          web && { justifyContent: "center" },
+          desktop && s.desktopContent,
+        ]}
         style={{ flex: 1 }}
       >
-        <Text accessibilityRole="header" style={s.title}>
-          Good evening,{"\n"}Ananya
-        </Text>
-        <Image
-          accessible={false}
-          source={require("../assets/ghar-home.png")}
-          style={Platform.OS === "web"
-            ? [s.art, { aspectRatio: 900 / 822, maxHeight: 480 }]
-            : [s.art, { flexGrow: 1, height: Math.min(346, height * 0.38) }]}
-          resizeMode="cover"
-          fadeDuration={0}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={"Scenario: " + scenarioLabel}
-          onPress={scenario}
-          style={s.routeCard}
-        >
-          <Route color={ghar.orange} size={25} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.cardTitle}>Heading home</Text>
-            <Text style={s.body}>Indiranagar to Domlur</Text>
-          </View>
-          <ChevronRight color={ghar.ink} size={18} />
-        </Pressable>
-        {!!error && (
-          <Text accessibilityRole="alert" style={s.error}>
-            {error}
-          </Text>
+        {desktop ? (
+          <>
+            <View style={s.desktopControls}>{controls}</View>
+            {artwork}
+          </>
+        ) : (
+          controls
         )}
-        <GharButton press={start} disabled={busy}>
-          <Play color={ghar.paper} fill={ghar.paper} size={19} />
-          <Text style={s.cta}>Start trip</Text>
-        </GharButton>
       </ScrollView>
       <View style={s.tabs}>
         <View
@@ -393,6 +439,35 @@ const serif = {
 } as const;
 const s = StyleSheet.create({
   row,
+  mode: {
+    fontFamily: "Manrope_700Bold",
+    color: ghar.green,
+    fontSize: 13,
+    backgroundColor: "#e7e5cb",
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    marginRight: 8,
+  },
+  desktopContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 42,
+  },
+  desktopControls: { flex: 1, maxWidth: 435, gap: 20 },
+  desktopTitle: {
+    fontSize: 54,
+    lineHeight: 58,
+    letterSpacing: -1.6,
+    marginBottom: 12,
+  },
+  scenario: {
+    color: ghar.green,
+    fontFamily: "Manrope_700Bold",
+    fontSize: 13,
+    marginTop: 4,
+  },
   header: {
     ...row,
     justifyContent: "space-between",
