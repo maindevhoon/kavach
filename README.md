@@ -1,5 +1,13 @@
 # Kavach
 
+## Current deployment paths
+
+- [Azure backend handoff](docs/azure-handoff.md) covers the hosted API, Entra sign-in and deployment verification.
+- [Local AWS SAM demo](docs/sam-demo.md) runs the same check-in logic in a Lambda container.
+
+The project plan below records the original AWS cloud architecture.
+
+
 **An opt-in Android safety companion for daily commutes and possible falls.**
 
 Kavach asks the person carrying the phone to check in when a journey changes unexpectedly or the phone registers a possible fall. The person can dismiss the prompt or request help. If a cloud-registered check-in goes unanswered, Kavach alerts a trusted contact chosen in advance.

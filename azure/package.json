@@ -1,0 +1,21 @@
+{
+  "name": "kavach-azure",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "functions.js",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@azure/communication-email": "1.1.0",
+    "@azure/cosmos": "4.10.4",
+    "@azure/functions": "4.17.1",
+    "durable-functions": "3.7.0",
+    "jose": "6.3.1",
+    "zod": "4.6.7"
+  }
+}
