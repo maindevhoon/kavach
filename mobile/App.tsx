@@ -199,7 +199,7 @@ function Home() {
     >
       <StatusBar style="dark" />
       {gharRoute ? (
-        <>
+        <View style={Platform.OS === "web" ? { flex: 1, width: "100%", maxWidth: 720, alignSelf: "center" } : { flex: 1 }}>
           <GharHeader menu={() => showMenu(true)} />
           {t.active ? (
             <GharTrip
@@ -225,7 +225,7 @@ function Home() {
               error={t.error}
             />
           )}
-        </>
+        </View>
       ) : (
         <>
           <View style={s.header}>

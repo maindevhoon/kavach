@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import {
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -116,7 +117,9 @@ export function GharHome({
         <Image
           accessible={false}
           source={require("../assets/ghar-home.png")}
-          style={[s.art, { flexGrow: 1, height: Math.min(346, height * 0.38) }]}
+          style={Platform.OS === "web"
+            ? [s.art, { aspectRatio: 900 / 822, maxHeight: 480 }]
+            : [s.art, { flexGrow: 1, height: Math.min(346, height * 0.38) }]}
           resizeMode="cover"
           fadeDuration={0}
         />
