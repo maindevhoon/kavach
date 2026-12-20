@@ -44,6 +44,8 @@ jobs:
           npm run lint
 
       - name: Build web app
+        env:
+          EXPO_PUBLIC_APK_URL: https://github.com/maindevhoon/kavach/releases/download/android-demo-v1/Kavach-Ghar.apk
         run: npm run build:web
 
       - name: Deploy to Azure

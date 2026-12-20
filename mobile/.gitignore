@@ -46,3 +46,6 @@ yarn-error.*
 /modules/*/android/build/
 /modules/*/android/.gradle/
 /modules/*/android/.cxx/
+
+# Signed APK staged for web preview
+/public/Kavach-Ghar.apk
