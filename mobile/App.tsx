@@ -131,7 +131,7 @@ function Home() {
   const [device, enable] = useState(false);
   const monitoring = useBackgroundMonitoring();
   const { width, height } = useWindowDimensions();
-  const wide = width >= 810;
+  const wide = width >= 810 && Platform.OS !== "web";
   const android = Platform.OS === "android";
   const [radius, changeRadius] = useState<Radius>(2);
   const [menu, showMenu] = useState(false);
@@ -195,7 +195,11 @@ function Home() {
     );
   return (
     <SafeAreaView
-      style={{ flex: 1, backgroundColor: gharRoute ? ghar.paper : "#fff" }}
+      style={{
+        flex: 1,
+        backgroundColor: gharRoute ? ghar.paper : "#fff",
+        ...(Platform.OS === "web" ? { width: "100%", maxWidth: 720, alignSelf: "center" } : {}),
+      }}
     >
       <StatusBar style="dark" />
       {gharRoute ? (
@@ -281,7 +285,9 @@ function Home() {
                   flex: wide ? 1 : undefined,
                   height: wide
                     ? "100%"
-                    : Math.max(150, height - (t.active ? 510 : 548)),
+                    : Platform.OS === "web"
+                      ? Math.min(300, Math.max(150, height * 0.32))
+                      : Math.max(150, height - (t.active ? 510 : 548)),
                   backgroundColor: "#ecebe6",
                 }}
               >

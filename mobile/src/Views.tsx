@@ -118,7 +118,7 @@ export function Pulse({
       >
         MOTION REPLAY / {(index / 10).toFixed(1)} s
       </Text>
-      <Svg width="90%" height="48%" viewBox="-6 0 292 72">
+      <Svg width="90%" height={Platform.OS === "web" ? 150 : "48%"} viewBox="-6 0 292 72">
         <Polyline
           points={points.join(" ")}
           fill="none"
