@@ -147,7 +147,7 @@ function Home() {
   const civic = t.mode === "Civic";
   const endLabel = t.motion ? "End session" : "End trip";
   const scene = t.motion ? t.sample : labels[t.scenario];
-  const gharRoute = android && !t.motion && !civic;
+  const gharRoute = (android || Platform.OS === "web") && !t.motion && !civic;
   const trafficKm =
     t.scenario === "Traffic" && t.fix.point[1] > route[4][1]
       ? distance(t.fix.point, route.slice(3, 6)) / 1000
