@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Account-free Kavach demo for sam local only
+Resources:
+  DemoApi:
+    Type: AWS::Serverless::HttpApi
+  DemoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../api/
+      Handler: local-lambda.handler
+      Runtime: nodejs22.x
+      Architectures:
+        - arm64
+      Events:
+        StartSession:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DemoApi
+            Path: /sessions
+            Method: POST
+        RaiseIncident:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DemoApi
+            Path: /sessions/{id}/incidents
+            Method: POST
+        StopSession:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DemoApi
+            Path: /sessions/{id}/stop
+            Method: POST
+        GetIncident:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DemoApi
+            Path: /incidents/{id}
+            Method: GET
+        Respond:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DemoApi
+            Path: /incidents/{id}/respond
+            Method: POST
