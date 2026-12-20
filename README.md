@@ -27,6 +27,12 @@ For Android, run `npm start` and open the QR code with an Expo Go version compat
 
 Run `npm test`, `npm run typecheck` and `npm run lint` inside mobile. The detector uses local metre-scaled coordinates in [route.ts](mobile/src/route.ts). The adapter in [api.ts](mobile/src/api.ts) matches the commute subset of the contract below. Keep the mock as the default until a JWT-backed adapter, retry handling, recipient verification and live-mode labels are tested together. The app currently has no sign-in, remote timer, background tracking, motion monitoring or Civic view.
 
+## Deploy the web demo to Azure
+
+See [Azure deployment instructions](docs/azure-deployment.md) to build the web
+demo and publish it to Azure Static Web Apps. Run `npm run build:web` from
+`mobile` to export the website, or `npm run deploy:azure` to build and deploy.
+
 ## What we want to prove
 
 A woman taking her regular cab home sees a detour. If the cab joins a plausible alternate road during congestion, Kavach can explain the change. If the vehicle keeps moving away from the agreed route, Kavach asks whether she is okay. She can choose **I'm safe**, **End trip**, or **Get help**. Her contact cannot turn on tracking or watch the commute.

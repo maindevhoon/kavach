@@ -28,6 +28,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "build:web": "expo export --platform web",
+    "deploy:azure": "npm run build:web && npx --yes @azure/static-web-apps-cli@2.1.0 deploy ./dist --env production",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
