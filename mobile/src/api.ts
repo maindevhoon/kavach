@@ -9,11 +9,11 @@ export type Incident = {
 type Request = { requestId: string };
 export interface Api {
   start(
-    input: Request & { mode: "COMMUTE"; consent: boolean },
+    input: Request & { mode: "COMMUTE" | "MOTION"; consent: boolean },
   ): Promise<{ sessionId: string; active: boolean; recipientLabel: string }>;
   create(
     sessionId: string,
-    input: Request & { kind: "DETOUR" | "MANUAL_HELP" },
+    input: Request & { kind: "POSSIBLE_FALL" | "DETOUR" | "MANUAL_HELP" },
   ): Promise<Incident>;
   respond(
     id: string,
@@ -85,4 +85,71 @@ export function mockApi(now = Date.now): Api {
     },
   };
 }
-export const api: Api = mockApi();
+const url = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "");
+export const cloud =
+  !!url &&
+  /^https:\/\/[a-z0-9]+\.execute-api\.[a-z0-9-]+\.amazonaws\.com$/.test(url);
+export const backend = cloud ? "AWS test" : url ? "Local API" : "Demo mode";
+let token = "";
+export async function signIn(username: string, password: string) {
+  if (!cloud || !url) throw Error();
+  const region = url.split(".")[2];
+  const response = await fetch(
+    "https://cognito-idp." + region + ".amazonaws.com/",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth",
+      },
+      body: JSON.stringify({
+        ClientId: process.env.EXPO_PUBLIC_CLIENT_ID,
+        AuthFlow: "USER_PASSWORD_AUTH",
+        AuthParameters: { USERNAME: username, PASSWORD: password },
+      }),
+    },
+  );
+  const data = await response.json();
+  if (!data.AuthenticationResult?.IdToken) throw Error();
+  token = data.AuthenticationResult.IdToken;
+}
+async function call<T>(path: string, body?: unknown): Promise<T> {
+  if (
+    !url ||
+    (!cloud &&
+      url !== "/api" &&
+      !/^http:\/\/(127\.0\.0\.1|localhost):4090$/.test(url))
+  )
+    throw Error("Invalid endpoint");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 5000);
+    try {
+      const response = await fetch(url + path, {
+        signal: abort.signal,
+        method: body ? "POST" : "GET",
+        headers: {
+          "Content-Type": "application/json",
+          ...(cloud ? { Authorization: "Bearer " + token } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+      if (response.ok) return await response.json();
+      if (response.status < 500) break;
+    } catch {
+      if (attempt) break;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw Error("Unconfirmed");
+}
+export const api: Api = url
+  ? {
+      start: (input) => call("/sessions", input),
+      create: (id, input) => call("/sessions/" + id + "/incidents", input),
+      respond: (id, input) => call("/incidents/" + id + "/respond", input),
+      get: (id) => call("/incidents/" + id),
+      stop: (id, input) => call("/sessions/" + id + "/stop", input),
+    }
+  : mockApi();

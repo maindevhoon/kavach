@@ -1,0 +1,137 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  TestEmail:
+    Type: String
+    NoEcho: true
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 15
+    MemorySize: 256
+    Environment:
+      Variables:
+        TABLE: !Ref Sessions
+        TOPIC: !Ref Alerts
+Resources:
+  Pool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+  Client:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Pool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+  Http:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ['http://localhost:8082']
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, OPTIONS]
+      Auth:
+        DefaultAuthorizer: Cognito
+        Authorizers:
+          Cognito:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${Pool}'
+              audience: [!Ref Client]
+  Sessions:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref TestEmail
+  Worker:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../api/
+      Handler: index.timer
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt Sessions.Arn
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: !Ref Alerts
+  Workflow:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref Worker
+      Definition:
+        StartAt: WaitForResponse
+        States:
+          WaitForResponse:
+            Type: Wait
+            TimestampPath: $.deadlineAt
+            Next: Grace
+          Grace:
+            Type: Wait
+            Seconds: 1
+            Next: Notify
+          Notify:
+            Type: Task
+            Resource: !GetAtt Worker.Arn
+            Retry:
+              - ErrorEquals: [States.ALL]
+                MaxAttempts: 2
+                IntervalSeconds: 2
+            End: true
+  Api:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../api/
+      Handler: index.handler
+      Environment:
+        Variables:
+          FLOW: !Ref Workflow
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt Sessions.Arn
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: !Ref Alerts
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt Workflow.Name
+      Events:
+        Rest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Http
+            Method: ANY
+            Path: /{proxy+}
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Api}'
+      RetentionInDays: 3
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Worker}'
+      RetentionInDays: 3
+Outputs:
+  Endpoint:
+    Value: !Sub 'https://${Http}.execute-api.${AWS::Region}.amazonaws.com'
+  UserPool:
+    Value: !Ref Pool
+  AppClient:
+    Value: !Ref Client

@@ -56,12 +56,26 @@ const street = blocks
   .join(" ");
 const line = (p: Point[]) => p.map(([x, y]) => x + "," + y).join(" ");
 export const violet = "#5941dc";
-export function City({ point, zoom }: { point: Point; zoom: number }) {
+export function City({
+  point,
+  zoom,
+  appearance,
+  radius,
+  congestion,
+}: {
+  point: Point;
+  zoom: number;
+  appearance?: "ghar";
+  radius?: number;
+  congestion?: boolean;
+}) {
+  const warm = appearance === "ghar";
+  const accent = warm ? "#176347" : violet;
   const [{ width: w, height: h }, size] = useState({ width: 390, height: 350 });
   const scale = Math.min(w / 366, h / 260) * zoom;
   return (
     <View
-      style={{ flex: 1, backgroundColor: "#efede6" }}
+      style={{ flex: 1, backgroundColor: warm ? "#f0e2c7" : "#efede6" }}
       onLayout={(e) => size(e.nativeEvent.layout)}
       accessible
       accessibilityLabel="Simulated map from Indiranagar to home in Bengaluru"
@@ -82,22 +96,32 @@ export function City({ point, zoom }: { point: Point; zoom: number }) {
             ")"
           }
         >
-          <Rect x={-400} y={-400} width={1200} height={1200} fill="#ecebe6" />
+          <Rect
+            x={-400}
+            y={-400}
+            width={1200}
+            height={1200}
+            fill={warm ? "#efe1c6" : "#ecebe6"}
+          />
           <Path
             d={street}
             transform="rotate(-12 130 160)"
-            stroke="#faf9f5"
+            stroke={warm ? "#fff5e3" : "#faf9f5"}
             strokeWidth={3.6}
           />
           <Path
             d={street}
             transform="rotate(35 150 180)"
-            stroke="#f8f7f3"
+            stroke={warm ? "#fff1d8" : "#f8f7f3"}
             strokeWidth={1.7}
           />
           {parks.map(([x, y, width, height], i) => (
             <G key={i}>
-              <Rect {...{ x, y, width, height }} rx={6} fill="#c6e4c8" />
+              <Rect
+                {...{ x, y, width, height }}
+                rx={6}
+                fill={warm ? "#c9d3a0" : "#c6e4c8"}
+              />
               <Path
                 d={
                   "M" +
@@ -123,23 +147,30 @@ export function City({ point, zoom }: { point: Point; zoom: number }) {
               ))}
             </G>
           ))}
-          <Path d={river} stroke="#b6dff2" strokeWidth={30} fill="none" />
-          {["#dfded9", "#fff"].map((c, i) => (
-            <Path
-              key={c}
-              d={major.join(" ")}
-              stroke={c}
-              strokeWidth={i ? 7 : 9}
-              fill="none"
-              strokeLinejoin="round"
-            />
-          ))}
+          <Path
+            d={river}
+            stroke={warm ? "#aed2c5" : "#b6dff2"}
+            strokeWidth={30}
+            fill="none"
+          />
+          {[warm ? "#e4d2b5" : "#dfded9", warm ? "#fff8eb" : "#fff"].map(
+            (c, i) => (
+              <Path
+                key={c}
+                d={major.join(" ")}
+                stroke={c}
+                strokeWidth={i ? 7 : 9}
+                fill="none"
+                strokeLinejoin="round"
+              />
+            ),
+          )}
           {areas.map(([name, x, y]) => (
             <Label
               key={name}
               x={x}
               y={y}
-              fill="#808482"
+              fill={warm ? "#534845" : "#808482"}
               fontSize={8}
               fontWeight="600"
               letterSpacing={1}
@@ -150,13 +181,25 @@ export function City({ point, zoom }: { point: Point; zoom: number }) {
           ))}
           <Polyline
             points={line(alternate)}
-            stroke="#9991c9"
+            stroke={warm ? "#8f7959" : "#9991c9"}
             strokeDasharray="4 5"
             fill="none"
             strokeWidth={3}
             strokeLinecap="round"
           />
-          {["white", violet].map((stroke, i) => (
+          {warm && radius && (
+            <Circle
+              cx={point[0]}
+              cy={point[1]}
+              r={radius * 100}
+              fill="#246659"
+              fillOpacity={0.07}
+              stroke="#24584c"
+              strokeWidth={1.2}
+              strokeDasharray="5 5"
+            />
+          )}
+          {["white", accent].map((stroke, i) => (
             <Polyline
               key={stroke}
               points={line(route)}
@@ -166,18 +209,78 @@ export function City({ point, zoom }: { point: Point; zoom: number }) {
               strokeWidth={i ? 5 : 9}
             />
           ))}
+          {warm && congestion && (
+            <>
+              <Polyline
+                points={line(route.slice(2, 4))}
+                stroke="#e79518"
+                strokeWidth={5}
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Polyline
+                points={line(route.slice(3, 6))}
+                stroke="#b83e2e"
+                strokeWidth={5}
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </>
+          )}
+          {warm && (
+            <>
+              <Rect
+                x={44}
+                y={226}
+                width={87}
+                height={21}
+                rx={6}
+                fill="#104c45"
+              />
+              <Label
+                x={87.5}
+                y={240}
+                fill="#fff5e3"
+                fontWeight="700"
+                fontSize={11}
+                textAnchor="middle"
+              >
+                Indiranagar
+              </Label>
+              <Rect
+                x={247}
+                y={7}
+                width={70}
+                height={21}
+                rx={6}
+                fill="#104c45"
+              />
+              <Label
+                x={282}
+                y={21}
+                fill="#fff5e3"
+                fontWeight="700"
+                fontSize={11}
+                textAnchor="middle"
+              >
+                Domlur
+              </Label>
+            </>
+          )}
           <Circle
             cx={76}
             cy={210}
             r={6}
-            stroke={violet}
+            stroke={accent}
             strokeWidth={3}
             fill="white"
           />
           <G transform="translate(296 60)">
             <Path
               d="M0 0 Q-16 -15 -16 -25 A16 16 0 1 1 16 -25 Q16 -15 0 0"
-              fill="#232039"
+              fill={warm ? "#bd4b13" : "#232039"}
               stroke="white"
               strokeWidth={2}
             />
@@ -187,8 +290,13 @@ export function City({ point, zoom }: { point: Point; zoom: number }) {
             />
           </G>
           <G transform={"translate(" + point.join(" ") + ")"}>
-            <Circle r={24} fill={violet} opacity={0.15} />
-            <Circle r={15} fill={violet} stroke="white" strokeWidth={3} />
+            {!warm && <Circle r={24} fill={accent} opacity={0.15} />}
+            <Circle
+              r={warm ? 10 : 15}
+              fill={warm ? "#236c9e" : accent}
+              stroke="white"
+              strokeWidth={3}
+            />
             <Path d="M6 -7 L2 8 L-1 1 L-8 -2 Z" fill="white" />
           </G>
         </G>

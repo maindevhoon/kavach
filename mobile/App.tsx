@@ -1,3 +1,5 @@
+import { useBackgroundMonitoring } from "./src/backgroundMonitoring";
+import { Phone } from "./src/Phone";
 import { useState, ReactNode } from "react";
 import {
   View,
@@ -8,6 +10,7 @@ import {
   ScrollView,
   useWindowDimensions,
   ActivityIndicator,
+  Platform,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -36,9 +39,22 @@ import {
   LockKeyhole,
   X,
 } from "lucide-react-native";
+import { Modes, Pulse, Civic } from "./src/Views";
+import { motions } from "./src/motion";
+import { backend, cloud, signIn } from "./src/api";
+import { Linking, TextInput } from "react-native";
 import { City, violet } from "./src/City";
-import { scenarios, Scenario } from "./src/route";
+import { distance, route, scenarios, Scenario } from "./src/route";
 import { useTrip } from "./src/useTrip";
+import {
+  ContactRow,
+  GharCheckIn,
+  GharHeader,
+  GharHome,
+  GharTrip,
+  ghar,
+  type Radius,
+} from "./src/Ghar";
 
 const ink = "#201e38",
   muted = "#656579",
@@ -112,35 +128,106 @@ function Overlay({
 }
 function Home() {
   const t = useTrip();
+  const [device, enable] = useState(false);
+  const monitoring = useBackgroundMonitoring();
   const { width, height } = useWindowDimensions();
   const wide = width >= 810;
+  const android = Platform.OS === "android";
+  const [radius, changeRadius] = useState<Radius>(2);
+  const [menu, showMenu] = useState(false);
+  const [contacts, showContacts] = useState(false);
   const [picker, pick] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [review, ask] = useState(false);
   const [info, explain] = useState(false);
+  const [signed, auth] = useState(false);
+  const [user, name] = useState(""),
+    [password, pass] = useState(""),
+    [failed, fail] = useState(false);
+  const civic = t.mode === "Civic";
+  const endLabel = t.motion ? "End session" : "End trip";
+  const scene = t.motion ? t.sample : labels[t.scenario];
+  const gharRoute = android && !t.motion && !civic;
+  const trafficKm =
+    t.scenario === "Traffic" && t.fix.point[1] > route[4][1]
+      ? distance(t.fix.point, route.slice(3, 6)) / 1000
+      : null;
   const published = t.incident?.state === "PUBLISHED";
   const title = t.active
     ? t.finished
       ? "Replay complete"
       : t.paused
-        ? "Replay paused"
+        ? t.interrupted.current
+          ? "Monitoring interrupted"
+          : "Replay paused"
         : t.status
-    : "Evening commute";
+    : t.motion
+      ? "Motion check"
+      : "Evening commute";
   const end = () => {
     setZoom(1);
     void t.stop();
   };
+  if (device || monitoring.snapshot?.active)
+    return (
+      <SafeAreaView
+        style={{ flex: 1, backgroundColor: android ? ghar.paper : "white" }}
+      >
+        <StatusBar style="dark" />
+        {android ? (
+          <GharHeader />
+        ) : (
+          <View style={s.header}>
+            <Text style={s.brand}>Kavach</Text>
+            <Text style={s.tag}>Phone sensors</Text>
+          </View>
+        )}
+        <Phone
+          motion={
+            monitoring.snapshot?.active
+              ? monitoring.snapshot.mode === "motion"
+              : t.motion
+          }
+          back={() => enable(false)}
+          monitoring={monitoring}
+        />
+      </SafeAreaView>
+    );
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#fff" }}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: gharRoute ? ghar.paper : "#fff" }}
+    >
       <StatusBar style="dark" />
-      <View style={[s.root, wide && { flexDirection: "row" }]}>
-        <View
-          style={{
-            flex: wide ? 1 : undefined,
-            height: wide ? "100%" : Math.max(244, height - 423),
-            backgroundColor: "#ecebe6",
-          }}
-        >
+      {gharRoute ? (
+        <>
+          <GharHeader menu={() => showMenu(true)} />
+          {t.active ? (
+            <GharTrip
+              point={t.fix.point}
+              radius={radius}
+              changeRadius={changeRadius}
+              trafficKm={trafficKm}
+              hasTraffic={t.scenario === "Traffic"}
+              status={t.scenario === "Unknown" ? "Traffic unknown" : title}
+              end={end}
+              busy={t.busy}
+              finished={t.finished}
+              error={t.error}
+            />
+          ) : (
+            <GharHome
+              scenarioLabel={scene}
+              start={() => (t.consent ? void t.start() : ask(true))}
+              scenario={() => pick(true)}
+              sahara={() => t.select("Sahara")}
+              contacts={() => showContacts(true)}
+              busy={t.busy}
+              error={t.error}
+            />
+          )}
+        </>
+      ) : (
+        <>
           <View style={s.header}>
             <View style={s.row}>
               <View style={s.logo}>
@@ -154,161 +241,386 @@ function Home() {
               style={s.demo}
             >
               <Radio {...icon} size={16} />
-              <Text style={s.tag}>Demo mode</Text>
+              <Text style={s.tag}>{backend}</Text>
             </Pressable>
           </View>
-          <City point={t.fix.point} zoom={zoom} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              zoom === 1 ? "Follow position" : "Show entire route"
-            }
-            onPress={() => setZoom(zoom === 1 ? 1.6 : 1)}
-            style={[s.locate, { bottom: wide ? 26 : 34 }]}
-          >
-            <Crosshair color={zoom === 1 ? ink : violet} size={21} />
-          </Pressable>
-        </View>
-        <ScrollView
-          style={[
-            s.sheet,
-            wide && {
-              width: 416,
-              flexBasis: 416,
-              flexGrow: 0,
-              borderRadius: 0,
-              marginTop: 0,
-            },
-          ]}
-          contentContainerStyle={{
-            paddingHorizontal: wide ? 30 : 22,
-            paddingVertical: 22,
-            gap: 18,
-            flexGrow: 1,
-            justifyContent: "center",
-          }}
-        >
-          <View style={{ gap: 6 }}>
-            <View style={s.between}>
-              <Text style={s.eyebrow}>SAFEROUTE</Text>
-              <Text style={s.small}>Bengaluru · Replay</Text>
-            </View>
-            <Text accessibilityLiveRegion="polite" style={s.title}>
-              {title}
-            </Text>
-            <View style={s.row}>
-              <MapPin size={15} color={muted} />
-              <Text style={s.body}>Indiranagar</Text>
-              <ArrowRight size={16} color={muted} />
-              <Text style={s.body}>Home</Text>
-            </View>
-          </View>
-          <Pressable
-            disabled={t.active}
-            accessibilityRole="button"
-            accessibilityLabel={"Scenario: " + labels[t.scenario]}
-            onPress={() => pick(true)}
-            style={s.route}
-          >
-            <View style={s.row}>
-              {t.scenario === "Traffic" ? (
-                <Car {...icon} />
-              ) : t.scenario === "Weak GPS" ? (
-                <WifiOff {...icon} />
-              ) : (
-                <Route {...icon} />
-              )}
-              <Text style={s.label}>{labels[t.scenario]}</Text>
-            </View>
-            {t.active ? (
-              <Text style={s.tag}>{t.fix.at}s</Text>
-            ) : (
-              <ChevronDown size={19} color={muted} />
+          {!t.active && !t.incident && (
+            <Modes mode={t.mode} select={t.select} />
+          )}
+          {Platform.OS === "android" &&
+            !civic &&
+            !t.active &&
+            !t.busy &&
+            !t.incident && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  t.allow(false);
+                  enable(true);
+                }}
+                style={{
+                  marginHorizontal: 16,
+                  marginBottom: 10,
+                  borderRadius: 14,
+                  paddingVertical: 13,
+                  alignItems: "center",
+                  backgroundColor: ink,
+                }}
+              >
+                <Text style={{ fontFamily: bold, color: "white" }}>
+                  {t.motion ? "Use phone sensors" : "Use phone GPS"} →
+                </Text>
+              </Pressable>
             )}
-          </Pressable>
-          <View style={s.row}>
-            <View style={s.avatar}>
-              <Text style={[s.label, { color: "#894527" }]}>AR</Text>
+          {civic ? (
+            <Civic />
+          ) : (
+            <View style={[s.root, wide && { flexDirection: "row" }]}>
+              <View
+                style={{
+                  flex: wide ? 1 : undefined,
+                  height: wide
+                    ? "100%"
+                    : Math.max(150, height - (t.active ? 510 : 548)),
+                  backgroundColor: "#ecebe6",
+                }}
+              >
+                {t.motion ? (
+                  <Pulse
+                    samples={t.samples}
+                    index={t.step}
+                    running={
+                      t.active && !t.paused && !t.finished && !t.incident
+                    }
+                  />
+                ) : (
+                  <>
+                    <City point={t.fix.point} zoom={zoom} />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        zoom === 1 ? "Follow position" : "Show entire route"
+                      }
+                      onPress={() => setZoom(zoom === 1 ? 1.6 : 1)}
+                      style={[s.locate, { bottom: wide ? 26 : 34 }]}
+                    >
+                      <Crosshair color={zoom === 1 ? ink : violet} size={21} />
+                    </Pressable>
+                  </>
+                )}
+              </View>
+              <ScrollView
+                style={[
+                  s.sheet,
+                  wide && {
+                    width: 416,
+                    flexBasis: 416,
+                    flexGrow: 0,
+                    borderRadius: 0,
+                    marginTop: 0,
+                  },
+                ]}
+                contentContainerStyle={{
+                  paddingHorizontal: wide ? 30 : 22,
+                  paddingVertical: 22,
+                  gap: 18,
+                  flexGrow: 1,
+                  justifyContent: "center",
+                }}
+              >
+                <View style={{ gap: 6 }}>
+                  <View style={s.between}>
+                    <Text style={s.eyebrow}>
+                      {t.motion ? "SAHARA" : "SAFEROUTE"}
+                    </Text>
+                    <Text style={s.small}>
+                      {t.motion ? "On device" : "Bengaluru"} · Replay
+                    </Text>
+                  </View>
+                  <Text accessibilityLiveRegion="polite" style={s.title}>
+                    {title}
+                  </Text>
+                  {t.motion ? (
+                    <Text style={s.body}>
+                      Replay only · Phone readings stay on device
+                    </Text>
+                  ) : (
+                    <View style={s.row}>
+                      <MapPin size={15} color={muted} />
+                      <Text style={s.body}>Indiranagar</Text>
+                      <ArrowRight size={16} color={muted} />
+                      <Text style={s.body}>Home</Text>
+                    </View>
+                  )}
+                </View>
+                <Pressable
+                  disabled={t.active}
+                  accessibilityRole="button"
+                  accessibilityLabel={"Scenario: " + scene}
+                  onPress={() => pick(true)}
+                  style={s.route}
+                >
+                  <View style={s.row}>
+                    {t.scenario === "Traffic" ? (
+                      <Car {...icon} />
+                    ) : t.scenario === "Weak GPS" ? (
+                      <WifiOff {...icon} />
+                    ) : (
+                      <Route {...icon} />
+                    )}
+                    <Text style={s.label}>{scene}</Text>
+                  </View>
+                  {t.active ? (
+                    <Text style={s.tag}>
+                      {t.motion ? t.step / 10 : t.fix.at}s
+                    </Text>
+                  ) : (
+                    <ChevronDown size={19} color={muted} />
+                  )}
+                </Pressable>
+                <View style={s.row}>
+                  <View style={s.avatar}>
+                    <Text style={[s.label, { color: "#894527" }]}>
+                      {backend === "Demo mode" ? "AR" : "KV"}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.small}>Trusted contact</Text>
+                    <Text style={s.label}>{t.contact}</Text>
+                  </View>
+                  <View style={s.row}>
+                    <ShieldCheck size={18} color="#16765e" />
+                    <Text style={[s.small, { color: "#16765e" }]}>
+                      {cloud ? "Test email" : "Demo only"}
+                    </Text>
+                  </View>
+                </View>
+                {!!t.error && (
+                  <View>
+                    <Text style={s.error}>{t.error}</Text>
+                    <Pressable
+                      style={s.tap}
+                      onPress={() =>
+                        void Linking.openURL("tel:").catch(() => {})
+                      }
+                    >
+                      <Text style={s.tag}>Open phone dialler</Text>
+                    </Pressable>
+                  </View>
+                )}
+                {t.active ? (
+                  <View style={{ gap: 12 }}>
+                    {!t.finished && (
+                      <Button onPress={t.help} color={rose} disabled={t.busy}>
+                        <PhoneCall size={20} color="white" />
+                        <Text style={s.cta}>Get help</Text>
+                      </Button>
+                    )}
+                    <View style={s.between}>
+                      {!t.finished && (
+                        <Pressable
+                          accessibilityRole="button"
+                          style={s.tap}
+                          onPress={() => {
+                            t.interrupted.current = false;
+                            t.pause(!t.paused);
+                          }}
+                        >
+                          {t.paused ? <Play {...icon} /> : <Pause {...icon} />}
+                          <Text style={s.tag}>
+                            {t.paused ? "Resume" : "Pause"}
+                          </Text>
+                        </Pressable>
+                      )}
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={t.busy}
+                        style={s.tap}
+                        onPress={end}
+                      >
+                        <Text style={s.label}>
+                          {t.finished ? "Back to setup" : endLabel}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <>
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: t.consent }}
+                      onPress={() => t.allow(!t.consent)}
+                      style={s.row}
+                    >
+                      <View
+                        style={[
+                          s.check,
+                          t.consent && {
+                            backgroundColor: violet,
+                            borderColor: violet,
+                          },
+                        ]}
+                      >
+                        {t.consent && <Check color="white" size={16} />}
+                      </View>
+                      <Text style={[s.body, { flex: 1, fontSize: 13 }]}>
+                        {cloud
+                          ? "Allow real test emails to the team inbox"
+                          : t.motion
+                            ? "Allow motion replay and sensor indicator"
+                            : "Allow simulated check-ins for this trip"}
+                      </Text>
+                    </Pressable>
+                    <Button
+                      disabled={t.busy}
+                      onPress={() => (t.consent ? t.start() : ask(true))}
+                    >
+                      <Navigation size={19} color="white" />
+                      <Text style={s.cta}>
+                        {t.motion ? "Start motion check" : "Start trip"}
+                      </Text>
+                    </Button>
+                  </>
+                )}
+                <View style={{ ...s.row, justifyContent: "center", gap: 6 }}>
+                  <LockKeyhole size={13} color={muted} />
+                  <Text style={s.small}>
+                    {cloud
+                      ? "AWS test · sends real email"
+                      : "No live tracking or real alerts"}
+                  </Text>
+                </View>
+              </ScrollView>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.small}>Trusted contact</Text>
-              <Text style={s.label}>{t.contact}</Text>
-            </View>
-            <View style={s.row}>
-              <ShieldCheck size={18} color="#16765e" />
-              <Text style={[s.small, { color: "#16765e" }]}>Demo only</Text>
-            </View>
-          </View>
-          {!!t.error && <Text style={s.error}>{t.error}</Text>}
+          )}
+        </>
+      )}
+      {menu && (
+        <Overlay close={() => showMenu(false)}>
+          <Text style={s.heading}>Kavach</Text>
           {t.active ? (
-            <View style={{ gap: 12 }}>
+            <>
               {!t.finished && (
-                <Button onPress={t.help} color={rose} disabled={t.busy}>
-                  <PhoneCall size={20} color="white" />
+                <Button
+                  onPress={() => {
+                    showMenu(false);
+                    void t.help();
+                  }}
+                  color={rose}
+                  disabled={t.busy}
+                >
                   <Text style={s.cta}>Get help</Text>
                 </Button>
               )}
-              <View style={s.between}>
-                {!t.finished && (
-                  <Pressable
-                    accessibilityRole="button"
-                    style={s.tap}
-                    onPress={() => t.pause(!t.paused)}
-                  >
-                    {t.paused ? <Play {...icon} /> : <Pause {...icon} />}
-                    <Text style={s.tag}>{t.paused ? "Resume" : "Pause"}</Text>
-                  </Pressable>
-                )}
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={t.busy}
-                  style={s.tap}
-                  onPress={end}
+              {!t.finished && (
+                <Button
+                  onPress={() => {
+                    t.interrupted.current = false;
+                    t.pause(!t.paused);
+                    showMenu(false);
+                  }}
+                  color={ghar.green}
                 >
-                  <Text style={s.label}>
-                    {t.finished ? "Back to setup" : "End trip"}
+                  <Text style={s.cta}>
+                    {t.paused ? "Resume trip" : "Pause trip"}
                   </Text>
-                </Pressable>
-              </View>
-            </View>
+                </Button>
+              )}
+            </>
           ) : (
             <>
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: t.consent }}
-                onPress={() => t.allow(!t.consent)}
-                style={s.row}
-              >
-                <View
-                  style={[
-                    s.check,
-                    t.consent && {
-                      backgroundColor: violet,
-                      borderColor: violet,
-                    },
-                  ]}
-                >
-                  {t.consent && <Check color="white" size={16} />}
-                </View>
-                <Text style={[s.body, { flex: 1, fontSize: 13 }]}>
-                  Allow simulated check-ins for this trip
-                </Text>
-              </Pressable>
               <Button
-                disabled={t.busy}
-                onPress={() => (t.consent ? t.start() : ask(true))}
+                onPress={() => {
+                  showMenu(false);
+                  t.allow(false);
+                  enable(true);
+                }}
+                color={ghar.green}
               >
-                <Navigation size={19} color="white" />
-                <Text style={s.cta}>Start trip</Text>
+                <Text style={s.cta}>Use phone GPS</Text>
               </Button>
+              <Button
+                onPress={() => {
+                  showMenu(false);
+                  t.select("Civic");
+                }}
+                color={ghar.green}
+              >
+                <Text style={s.cta}>Civic</Text>
+              </Button>
+              <Pressable
+                accessibilityRole="button"
+                style={s.tap}
+                onPress={() => {
+                  showMenu(false);
+                  explain(true);
+                }}
+              >
+                <Text style={s.label}>About this demo</Text>
+              </Pressable>
             </>
           )}
-          <View style={{ ...s.row, justifyContent: "center", gap: 6 }}>
-            <LockKeyhole size={13} color={muted} />
-            <Text style={s.small}>No live tracking or real alerts</Text>
-          </View>
-        </ScrollView>
-      </View>
+          <Pressable
+            accessibilityRole="button"
+            style={s.tap}
+            onPress={() => showMenu(false)}
+          >
+            <Text style={s.label}>Close</Text>
+          </Pressable>
+        </Overlay>
+      )}
+      {contacts && (
+        <Overlay close={() => showContacts(false)}>
+          <Text style={s.heading}>Trusted contact</Text>
+          <ContactRow name={t.contact} />
+          <Text style={s.body}>
+            {cloud
+              ? "Test alerts are sent to the team inbox."
+              : "No messages are sent during the commute replay."}
+          </Text>
+          <Button onPress={() => showContacts(false)} color={ghar.green}>
+            <Text style={s.cta}>Close</Text>
+          </Button>
+        </Overlay>
+      )}
+      {cloud && !signed && (
+        <Overlay close={() => {}}>
+          <Text style={s.heading}>Kavach · AWS test</Text>
+          <Text style={s.body}>
+            Sign in with the Cognito demo account. Test alerts send real email
+            to the configured team inbox.
+          </Text>
+          <TextInput
+            style={s.option}
+            autoCapitalize="none"
+            placeholder="Username"
+            value={user}
+            onChangeText={name}
+          />
+          <TextInput
+            style={s.option}
+            secureTextEntry
+            placeholder="Password"
+            value={password}
+            onChangeText={pass}
+          />
+          {failed && (
+            <Text style={s.error}>
+              Sign-in failed. Check the demo credentials.
+            </Text>
+          )}
+          <Button
+            onPress={() =>
+              void signIn(user, password)
+                .then(() => auth(true))
+                .catch(() => fail(true))
+                .finally(() => pass(""))
+            }
+          >
+            <Text style={s.cta}>Sign in</Text>
+          </Button>
+        </Overlay>
+      )}
       {picker && (
         <Overlay close={() => pick(false)}>
           <View style={s.between}>
@@ -322,27 +634,44 @@ function Home() {
               <X color={ink} />
             </Pressable>
           </View>
-          {scenarios.map((key) => (
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ checked: key === t.scenario }}
-              key={key}
-              style={[
-                s.option,
-                key === t.scenario && { backgroundColor: soft },
-              ]}
-              onPress={() => {
-                t.choose(key);
-                pick(false);
-              }}
-            >
-              <View style={s.between}>
-                <Text style={s.label}>{labels[key]}</Text>
-                {key === t.scenario && <CircleCheck {...icon} />}
-              </View>
-              <Text style={s.body}>{details[key]}</Text>
-            </Pressable>
-          ))}
+          {t.motion
+            ? motions.map((m) => (
+                <Pressable
+                  accessibilityRole="button"
+                  key={m}
+                  style={[
+                    s.option,
+                    m === t.sample && { backgroundColor: soft },
+                  ]}
+                  onPress={() => {
+                    t.setSample(m);
+                    pick(false);
+                  }}
+                >
+                  <Text style={s.label}>{m}</Text>
+                </Pressable>
+              ))
+            : scenarios.map((key) => (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: key === t.scenario }}
+                  key={key}
+                  style={[
+                    s.option,
+                    key === t.scenario && { backgroundColor: soft },
+                  ]}
+                  onPress={() => {
+                    t.choose(key);
+                    pick(false);
+                  }}
+                >
+                  <View style={s.between}>
+                    <Text style={s.label}>{labels[key]}</Text>
+                    {key === t.scenario && <CircleCheck {...icon} />}
+                  </View>
+                  <Text style={s.body}>{details[key]}</Text>
+                </Pressable>
+              ))}
         </Overlay>
       )}
       {(review || info) && (
@@ -357,9 +686,15 @@ function Home() {
             {review ? "Allow check-ins?" : "About this demo"}
           </Text>
           <Text style={s.body}>
-            Kavach replays a fictional commute. If you stray from the route,
-            you’ll have 30 seconds to respond before a simulated alert to{" "}
-            {t.contact}. No location is collected and no messages are sent.
+            {civic
+              ? "Civic only shows fictional weekly groups."
+              : t.motion
+                ? "Sahara replays fictional motion. With consent, Android shows your phone’s acceleration while the replay runs. It cannot detect real falls."
+                : "SafeRoute replays a fictional commute. No location is collected."}
+            {!civic &&
+              (cloud
+                ? " Test alerts send real email to the configured team inbox."
+                : " Check-ins time out after 30 seconds. No messages are sent.")}
           </Text>
           <Text style={s.body}>
             Keep this app open. You can end the trip at any time. This demo
@@ -367,12 +702,16 @@ function Home() {
           </Text>
           {review && (
             <Button
+              color={gharRoute ? ghar.green : violet}
               onPress={() => {
                 t.allow(true);
                 ask(false);
+                if (gharRoute) void t.start(true);
               }}
             >
-              <Text style={s.cta}>Allow for this trip</Text>
+              <Text style={s.cta}>
+                {t.motion ? "Allow for this session" : "Allow for this trip"}
+              </Text>
             </Button>
           )}
           <Pressable
@@ -387,28 +726,73 @@ function Home() {
           </Pressable>
         </Overlay>
       )}
-      {t.incident && (
+      {gharRoute && t.pending && (
+        <Modal animationType="fade" onRequestClose={() => {}}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: ghar.paper }}>
+            <StatusBar style="dark" />
+            <GharHeader />
+            <GharCheckIn
+              seconds={t.error ? null : t.seconds}
+              detail={
+                cloud
+                  ? `You’re off route. A test email will go to ${t.contact}.`
+                  : "You’ve been off route for a minute."
+              }
+              safe={() => void t.safe()}
+              stop={end}
+              help={() => void t.help()}
+              busy={t.busy}
+              error={t.error}
+              retry={t.retry}
+            />
+          </SafeAreaView>
+        </Modal>
+      )}
+      {t.incident && !(gharRoute && t.pending) && (
         <Overlay close={() => {}}>
-          <Text style={s.eyebrow}>DEMO CHECK-IN</Text>
+          <Text style={s.eyebrow}>
+            {cloud && t.pending
+              ? "AWS TEST · REMOTE TIMER ARMED"
+              : "DEMO CHECK-IN"}
+          </Text>
           <Text accessibilityRole="header" style={s.title}>
             {t.pending
               ? "Are you okay?"
               : published
-                ? "Alert simulated"
+                ? cloud
+                  ? "Email accepted by SNS"
+                  : "Alert simulated"
                 : "Alert unconfirmed"}
           </Text>
           {t.pending ? (
             <>
               <Text style={s.body}>
-                You’re off the usual route. A mock alert to {t.contact} will
-                trigger in
+                {t.motion
+                  ? "Possible fall in the replay."
+                  : "You’re off the usual route."}{" "}
+                {cloud ? "Test email" : "Simulated alert"} to {t.contact} in
               </Text>
-              <Text style={s.timer}>{t.seconds}s</Text>
-              {!!t.error && <Text style={s.error}>{t.error}</Text>}
+              <Text style={s.timer}>{t.error ? "—" : t.seconds + "s"}</Text>
+              {t.retry && <Text style={s.error}>Retrying cancellation…</Text>}
+              {!!t.error && (
+                <View>
+                  <Text style={s.error}>{t.error}</Text>
+                  <Pressable
+                    style={s.tap}
+                    onPress={() => void Linking.openURL("tel:").catch(() => {})}
+                  >
+                    <Text style={s.tag}>Open phone dialler</Text>
+                  </Pressable>
+                </View>
+              )}
               <Button disabled={t.busy} onPress={t.safe}>
                 <Text style={s.cta}>I'm safe</Text>
               </Button>
-              <Button disabled={t.busy} color={rose} onPress={t.help}>
+              <Button
+                disabled={t.busy || t.retry}
+                color={rose}
+                onPress={t.help}
+              >
                 <Text style={s.cta}>Get help</Text>
               </Button>
               <Pressable
@@ -417,17 +801,24 @@ function Home() {
                 disabled={t.busy}
                 onPress={end}
               >
-                <Text style={s.label}>End trip</Text>
+                <Text style={s.label}>{endLabel}</Text>
               </Pressable>
             </>
           ) : (
             <>
               <Text style={s.body}>
-                This was a simulation. No message was sent to {t.contact} or
-                emergency services.
+                {cloud
+                  ? published
+                    ? "Receipt is unconfirmed. The test email cannot be recalled."
+                    : t.incident.state === "FAILED"
+                      ? "Alert not armed. Check the service."
+                      : "Delivery is uncertain. Check the test inbox."
+                  : "This was a simulation. No messages were sent."}{" "}
+                No emergency service was contacted.
               </Text>
+              {t.error ? <Text style={s.error}>{t.error}</Text> : null}
               <Button onPress={t.active ? end : t.dismiss}>
-                <Text style={s.cta}>{t.active ? "End trip" : "Close"}</Text>
+                <Text style={s.cta}>{t.active ? endLabel : "Close"}</Text>
               </Button>
             </>
           )}

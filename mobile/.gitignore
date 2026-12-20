@@ -41,3 +41,8 @@ yarn-error.*
 /android
 
 .env
+
+# Local Expo module build outputs
+/modules/*/android/build/
+/modules/*/android/.gradle/
+/modules/*/android/.cxx/
