@@ -11,15 +11,29 @@ to each browser tab; this does not create a backend or send real messages.
 - Region: East Asia
 - Hosting plan: Free
 
-To update this instance from `mobile`, use Node 22 and run:
+## Automatic deployment from GitHub
+
+The workflow in `.github/workflows/azure-static-web-apps.yml` runs on pushes to
+`main`. It installs the locked dependencies with Node 22.23.2, runs tests,
+typecheck and lint, builds the Expo website, and deploys `mobile/dist` to Azure.
+A failed verification or build stops deployment.
+
+The deployment token is stored in the repository's GitHub Actions secret named
+`AZURE_STATIC_WEB_APPS_API_TOKEN`. It is not stored in source code. If the Azure
+token is rotated, update that secret before the next deployment.
+
+View deployment progress or manually run the workflow from
+https://github.com/maindevhoon/kavach/actions/workflows/azure-static-web-apps.yml.
+
+For a manual deployment from `mobile`, use Node 22, supply the deployment token
+through `SWA_CLI_DEPLOYMENT_TOKEN` as described below, and run:
 
 ```sh
 npm run deploy:azure -- --app-name kavach-demo --resource-group kavach-demo-rg
 ```
 
 The local ignored `.env` contains the selected subscription and directory IDs.
-Keep that file out of Git. Authenticate with the same Azure student account when
-prompted, or provide the deployment token through the environment as below.
+Keep that file out of Git.
 
 ## Build
 
@@ -57,9 +71,10 @@ npm run deploy:azure
 unset SWA_CLI_DEPLOYMENT_TOKEN
 ```
 
-The hidden prompt above uses the default macOS zsh shell. Alternatively, without
-a deployment token, run `npm run deploy:azure` and follow the Azure sign-in and
-resource-selection prompts.
+The hidden prompt above uses the default macOS zsh shell. For a new app using
+the **Other** deployment source, the CLI can also sign in interactively and
+select the Azure resource. For the GitHub-linked instance, use GitHub Actions
+or supply the deployment token for manual deployment.
 
 Open the URL shown by the deploy command or the URL on the Azure resource's
 Overview page. Verify that the scenario picker loads, a detour opens the check-in,

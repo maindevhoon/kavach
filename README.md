@@ -32,6 +32,7 @@ Run `npm test`, `npm run typecheck` and `npm run lint` inside mobile. The detect
 See [Azure deployment instructions](docs/azure-deployment.md) to build the web
 demo and publish it to Azure Static Web Apps. Run `npm run build:web` from
 `mobile` to export the website, or `npm run deploy:azure` to build and deploy.
+Pushes to `main` run checks and publish automatically through GitHub Actions.
 
 ## What we want to prove
 
