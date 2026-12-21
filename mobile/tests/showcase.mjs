@@ -37,6 +37,11 @@ try {
   await page.waitForFunction(
     () => document.querySelector(".ride-film img")?.naturalWidth > 0,
   );
+  const title = page.locator(".ride-title-ink");
+  assert.equal(
+    await title.evaluate((element) => getComputedStyle(element).opacity),
+    "1",
+  );
   await page.waitForFunction(() =>
     [...document.querySelectorAll(".proof-screens img")].every(
       (image) => image.naturalWidth > 0 && image.currentSrc.endsWith(".webp"),
@@ -46,14 +51,6 @@ try {
     await page.locator(".ride-phone").getAttribute("aria-hidden"),
     "true",
   );
-  const cue = page.getByRole("button", { name: "Scroll down", exact: true });
-  await cue.click();
-  await page.locator(".ride-film canvas").waitFor({ state: "visible" });
-  assert.equal(
-    await page.locator(".ride-phone").getAttribute("aria-hidden"),
-    "true",
-  );
-
   async function scrollRide(progress) {
     await page.evaluate((position) => {
       const distance =
@@ -62,13 +59,39 @@ try {
     }, progress);
   }
 
+  const cue = page.getByRole("button", { name: "Scroll down", exact: true });
+  await scrollRide(0.12);
+  await page.waitForFunction(() => {
+    const stage = getComputedStyle(document.querySelector(".ride-stage"));
+    return (
+      Number(stage.getPropertyValue("--title-zoom")) > 3 &&
+      Number(stage.getPropertyValue("--title-matte")) === 1
+    );
+  });
+  await scrollRide(0);
+  await cue.waitFor();
+  await cue.click();
+  await page.locator(".ride-film canvas").waitFor({ state: "visible" });
+  await page.waitForFunction(
+    () =>
+      Number(
+        getComputedStyle(
+          document.querySelector(".ride-stage"),
+        ).getPropertyValue("--title-matte"),
+      ) === 0,
+  );
+  assert.equal(
+    await page.locator(".ride-phone").getAttribute("aria-hidden"),
+    "true",
+  );
+
   // Individual decoded frames must be reachable in both directions.
   // The sparse fallback strip cannot satisfy this test.
   await page.waitForFunction(() => window.videoTimes.length > 0);
   await page.evaluate(() => {
     window.videoTimes = [];
   });
-  for (const destination of [0.55, 0.15]) {
+  for (const destination of [0.63, 0.3]) {
     await page.evaluate(
       (target) =>
         new Promise((resolve) => {
@@ -92,9 +115,9 @@ try {
     const times = await page.evaluate(() => window.videoTimes.splice(0));
     console.log("Decoded video positions", new Set(times).size);
     assert(new Set(times).size > 15);
-    assert.equal(times.at(-1) > times[0], destination === 0.55);
+    assert.equal(times.at(-1) > times[0], destination === 0.63);
   }
-  await scrollRide(0.86);
+  await scrollRide(0.9);
   await page
     .locator(".ride-phone")
     .getByRole("button", { name: "I’m safe", exact: true })
@@ -195,7 +218,7 @@ try {
   await page.route("**/kavach/film/*-*.webp", (route) => route.abort());
   await page.goto(url);
   await cue.waitFor();
-  await scrollRide(0.15);
+  await scrollRide(0.32);
   await picture.waitFor({ state: "visible" });
   const start = await picture.evaluate((canvas) => canvas.toDataURL());
   await scrollRide(0.48);
@@ -211,7 +234,7 @@ try {
   await page.route("**/kavach/film/keyframes.avif", (route) => route.abort());
   await page.goto(url);
   await cue.waitFor();
-  await scrollRide(0.1);
+  await scrollRide(0.27);
   await picture.waitFor({ state: "visible" });
   await checkFilmSize();
   await page.unroute("**/kavach/film/*.mp4");

@@ -71,7 +71,7 @@ p { line-height: 1.65; }
 .icon-download { --icon: url("/kavach/icons/arrow-line-down.svg"); }
 .icon-external { --icon: url("/kavach/icons/arrow-square-out.svg"); }
 
-.ride { min-height: 400svh; background: #000; position: relative; }
+.ride { min-height: 490svh; background: #000; position: relative; }
 .ride-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; isolation: isolate; display: grid; place-items: center; }
 .ride-film, .ride-film > *, .ride-black { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ride-film { z-index: -2; --film-start: 47%; --film-end: 47%; }
@@ -81,6 +81,22 @@ p { line-height: 1.65; }
   .ride-film { --film-start: 59%; --film-end: 42%; }
 }
 .ride-black { z-index: -1; background: #000; opacity: var(--black, 0); }
+.ride-title-cutout, .ride-title-ink {
+  position: absolute;
+  inset: 0;
+  height: 100svh;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.ride-title-cutout { background: #392b26; color: #fff; mix-blend-mode: multiply; opacity: var(--title-matte, 1); }
+.ride-title-ink { color: #f8efdf; opacity: var(--title-ink, 1); }
+.ride-title-word {
+  font: 900 min(17.5vw, 15.5rem)/.94 Archivo, Arial, sans-serif;
+  letter-spacing: -.062em;
+  transform: scale(var(--title-zoom, 1));
+  transform-origin: 45.5% 54%;
+}
 .ride-cue {
   --cue-inset: max(22px, calc(env(safe-area-inset-bottom) + 12px));
   position: absolute;

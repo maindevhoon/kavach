@@ -5,6 +5,7 @@ const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const easeInOut = (value: number) => value * value * (3 - 2 * value);
 const phase = (progress: number, start: number, end: number) =>
   easeInOut(clamp((progress - start) / (end - start)));
+const filmStart = 0.18;
 // Give the cab footage more of the available scroll while retaining the phone cues.
 const timelineAt = (scrollProgress: number) =>
   scrollProgress <= 0.7
@@ -75,6 +76,7 @@ export function Ride() {
     let target = 0;
     let smoothed = 0;
     let lastTime: number | undefined;
+    let lastScrollProgress = -1;
     let lastProgress = -1;
     let startPosition = 47;
     let endPosition = 47;
@@ -94,6 +96,9 @@ export function Ride() {
       if (motionPreference.matches) {
         device.style.removeProperty("transform");
         scene.style.removeProperty("--cue-opacity");
+        scene.style.removeProperty("--title-zoom");
+        scene.style.removeProperty("--title-ink");
+        scene.style.removeProperty("--title-matte");
         phoneShown = true;
         cueShown = true;
         hasTapped = false;
@@ -132,6 +137,7 @@ export function Ride() {
       visibleTravel = Math.max(1, root.offsetHeight - scene.offsetHeight);
       sectionTop = root.getBoundingClientRect().top + scrollY;
       sectionEnd = sectionTop + root.offsetHeight;
+      lastScrollProgress = -1;
       lastProgress = -1;
       measure();
     }
@@ -154,16 +160,29 @@ export function Ride() {
         elapsed * 0.0026,
       );
       smoothed += Math.abs(delta) < 0.0008 ? delta : Math.sign(delta) * step;
-      const progress = timelineAt(smoothed);
+      const progress = timelineAt(
+        clamp((smoothed - filmStart) / (1 - filmStart)),
+      );
       if (scrollY < sectionEnd && progress < 0.751) {
         frames ??= createRideFrames(surface, schedule);
         frames?.paint(frameAt(progress));
       }
       if (smoothed !== target) schedule();
       else lastTime = undefined;
-      if (progress === lastProgress) return;
+      if (smoothed === lastScrollProgress) return;
+      lastScrollProgress = smoothed;
       const previousProgress = lastProgress;
       lastProgress = progress;
+      const titleZoom = 2 ** (phase(smoothed, 0.01, 0.23) * 6.3);
+      scene.style.setProperty("--title-zoom", titleZoom.toFixed(3));
+      scene.style.setProperty(
+        "--title-ink",
+        (1 - phase(smoothed, 0.025, 0.12)).toFixed(3),
+      );
+      scene.style.setProperty(
+        "--title-matte",
+        (1 - phase(smoothed, 0.178, 0.23)).toFixed(3),
+      );
       const hintOpacity = 1 - phase(smoothed, 0.025, 0.105);
       scene.style.setProperty("--cue-opacity", hintOpacity.toFixed(3));
       if (hintOpacity > 0 !== cueShown) {
@@ -239,7 +258,8 @@ export function Ride() {
     const scene = stage.current;
     if (!root || !scene) return;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const step = reduced ? scene.clientHeight / 2 : scene.clientHeight * 0.8;
+    const step = reduced ? scene.clientHeight / 2 : scene.clientHeight * 0.96;
+    film.current?.focus({ preventScroll: true });
     scrollTo({
       top: scrollY + root.getBoundingClientRect().top + step,
       behavior: reduced ? "instant" : "smooth",
@@ -254,6 +274,7 @@ export function Ride() {
           className="ride-film"
           ref={film}
           role="img"
+          tabIndex={-1}
           aria-label="A child looks out the window on a solo cab ride, then lifts their phone."
         >
           <img
@@ -266,6 +287,12 @@ export function Ride() {
           <canvas ref={canvas} width="960" height="540" aria-hidden="true" />
         </div>
         <div className="ride-black" aria-hidden="true" />
+        <div className="ride-title-cutout" aria-hidden="true">
+          <span className="ride-title-word">KAVACH</span>
+        </div>
+        <div className="ride-title-ink" aria-hidden="true">
+          <span className="ride-title-word">KAVACH</span>
+        </div>
         <button
           type="button"
           className="ride-cue"

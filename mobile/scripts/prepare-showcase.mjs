@@ -57,12 +57,16 @@ if (showcaseBundle) {
       }
     </script>
     <style>
-      #opening-poster { position: fixed; inset: 0; z-index: 5; display: block; width: 100%; height: 100svh; object-fit: cover; object-position: 47% 50%; background: #111; }
-      @media (max-aspect-ratio: 1/1) { #opening-poster { object-position: 59% 50%; } }
+      #opening-poster { position: fixed; inset: 0; z-index: 5; overflow: hidden; height: 100svh; background: #111; isolation: isolate; }
+      #opening-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 47% 50%; }
+      @media (max-aspect-ratio: 1/1) { #opening-poster img { object-position: 59% 50%; } }
       [data-section-link] #opening-poster { display: none; }
     </style>`;
-  const poster =
-    '<img id="opening-poster" src="/kavach/film/poster.webp" width="960" height="540" fetchpriority="high" alt="">';
+  const poster = `<div id="opening-poster" aria-hidden="true">
+      <img src="/kavach/film/poster.webp" width="960" height="540" fetchpriority="high" alt="">
+      <div class="ride-title-cutout"><span class="ride-title-word">KAVACH</span></div>
+      <div class="ride-title-ink"><span class="ride-title-word">KAVACH</span></div>
+    </div>`;
   await writeFile(
     index,
     html
