@@ -1,4 +1,6 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import QRCode from "qrcode";
 
 const bundles = await readdir(
   new URL("../dist/_expo/static/js/web/", import.meta.url),
@@ -13,9 +15,38 @@ if (showcaseBundle) {
   if (!html.includes(root))
     throw new Error("Expo web root is missing from index.html.");
 
+  const apkUrl = process.env.EXPO_PUBLIC_APK_URL?.trim();
+  const qrPath = "/kavach/apk-qr.png";
+  const hasConfiguredApk =
+    apkUrl && /^https?:\/\//i.test(apkUrl) && URL.canParse(apkUrl);
+  if (hasConfiguredApk) {
+    await QRCode.toFile(
+      fileURLToPath(new URL(`../dist${qrPath}`, import.meta.url)),
+      new URL(apkUrl).href,
+      {
+        width: 296,
+        margin: 4,
+        errorCorrectionLevel: "M",
+        color: { dark: "#251e19", light: "#FFFFFF" },
+      },
+    );
+  }
   const head = `
     <link rel="preload" as="script" href="/_expo/static/js/web/${showcaseBundle}">
-    <script>if (location.hash) document.documentElement.setAttribute("data-section-link", "");</script>
+    ${hasConfiguredApk ? `<meta name="kavach-apk-qr" content="${qrPath}">` : ""}
+    <script>
+      if (location.hash) document.documentElement.setAttribute("data-section-link", "");
+      if (location.hash === "#download") {
+        const apkQr = document.querySelector('meta[name="kavach-apk-qr"]');
+        if (apkQr) {
+          const preload = document.createElement("link");
+          preload.rel = "preload";
+          preload.as = "image";
+          preload.href = apkQr.content;
+          document.head.append(preload);
+        }
+      }
+    </script>
     <style>
       #opening-poster { position: fixed; inset: 0; z-index: 5; display: block; width: 100%; height: 100svh; object-fit: cover; object-position: 47% 50%; background: #111; }
       @media (max-aspect-ratio: 1/1) { #opening-poster { object-position: 59% 50%; } }

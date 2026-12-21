@@ -101,6 +101,14 @@ function Download() {
               url.hostname,
             ),
         });
+        const hostedQr =
+          configured &&
+          document.querySelector<HTMLMetaElement>('meta[name="kavach-apk-qr"]')
+            ?.content;
+        if (hostedQr) {
+          setQr(hostedQr);
+          return;
+        }
         const { default: QRCode } = await import("qrcode");
         const image = await QRCode.toDataURL(url.href, {
           width: 296,
