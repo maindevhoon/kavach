@@ -283,6 +283,11 @@ p { line-height: 1.65; }
 .credits > div { display: flex; align-items: center; justify-content: space-between; padding: 17px 0; gap: 12px 26px; border-bottom: 1px solid #a27c66; }
 .credits h3 { font-size: clamp(1.35rem, 3vw, 2.4rem); letter-spacing: -.04em; }
 .credits p { color: var(--quiet); }
+.architecture-figure { margin-bottom: 22px; }
+.architecture-preview { display: block; text-decoration: none; }
+.architecture-preview img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.architecture-preview > .text-link { margin-top: 10px; font-size: .88rem; }
+.architecture-preview:hover > .text-link { text-decoration: underline; }
 .note-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
 .note { display: grid; grid-template-rows: auto 1fr auto; gap: 9px; padding: 21px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; }
 .note:hover { background: var(--linen); }

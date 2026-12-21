@@ -11,6 +11,7 @@ import { Ride } from "./Ride";
 import "./site.css";
 
 const repo = "https://github.com/maindevhoon/kavach";
+const architectureDiagram = "/kavach/product/aws-reference-architecture.png";
 const Demos = lazy(() =>
   import("./Demos").then(({ Demos }) => ({ default: Demos })),
 );
@@ -360,6 +361,31 @@ export default function WebApp() {
                 check-in logic with example requests.
               </p>
             </div>
+            <figure className="architecture-figure">
+              <a
+                className="architecture-preview"
+                href={architectureDiagram}
+                target="_blank"
+                rel="noopener"
+                aria-labelledby="architecture-preview-label"
+              >
+                <img
+                  src={architectureDiagram}
+                  alt="Kavach AWS reference architecture. The Android app uses Cognito sign-in and sends check-ins through API Gateway to Lambda. Step Functions waits until the deadline. A Lambda worker checks DynamoDB before sending a test email through SNS. CloudWatch collects logs from both functions."
+                  width="2048"
+                  height="1152"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span id="architecture-preview-label" className="text-link">
+                  View full-size AWS diagram
+                  <span
+                    className="site-icon icon-external"
+                    aria-hidden="true"
+                  />
+                </span>
+              </a>
+            </figure>
             <div className="note-grid">
               {[
                 [
