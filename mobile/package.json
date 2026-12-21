@@ -35,7 +35,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "build:web": "expo export --platform web",
+    "build:web": "expo export --platform web && node scripts/prepare-showcase.mjs",
     "deploy:azure": "npm run build:web && npx --yes @azure/static-web-apps-cli@2.1.0 deploy ./dist --env production",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

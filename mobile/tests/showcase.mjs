@@ -60,6 +60,7 @@ try {
     );
   });
 
+  await page.getByRole("link", { name: "Try a replay", exact: true }).click();
   const demo = page.locator("#demos");
   await demo.getByRole("button", { name: "Start replay" }).click();
   await demo.getByRole("button", { name: "I’m safe", exact: true }).click();
@@ -119,6 +120,18 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
+  await page.goto(new URL("#download", url).href);
+  await page.reload();
+  const qr = page.getByAltText("QR code for the Kavach Android APK");
+  const unavailable = page.getByText("The APK is unavailable on this host.", {
+    exact: false,
+  });
+  await qr.or(unavailable).waitFor();
+  if (await qr.isVisible()) {
+    await page
+      .getByRole("link", { name: "Download APK", exact: true })
+      .waitFor();
+  }
   assert.deepEqual(errors, []);
   console.log("Kavach opening, four demos and mobile layout passed.");
 } finally {

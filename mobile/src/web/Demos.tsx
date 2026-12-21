@@ -50,31 +50,22 @@ type State =
 export function Demos() {
   const [selected, select] = useState(0);
   return (
-    <section id="demos" className="section demos">
-      <div className="wrap">
-        <div className="section-heading">
-          <h2>Try the check-in flow</h2>
-          <p>
-            Explore four replays in your browser. They use example data and send
-            no alerts.
-          </p>
-        </div>
-        <div className="demo-selector" aria-label="Choose a replay">
-          {demos.map((demo, index) => (
-            <button
-              key={demo.title}
-              type="button"
-              aria-pressed={selected === index}
-              onClick={() => select(index)}
-            >
-              <span className="meta">{demo.name}</span>
-              <span>{demo.title}</span>
-            </button>
-          ))}
-        </div>
-        <Replay key={selected} selected={selected} />
+    <>
+      <div className="demo-selector" aria-label="Choose a replay">
+        {demos.map((demo, index) => (
+          <button
+            key={demo.title}
+            type="button"
+            aria-pressed={selected === index}
+            onClick={() => select(index)}
+          >
+            <span className="meta">{demo.name}</span>
+            <span>{demo.title}</span>
+          </button>
+        ))}
       </div>
-    </section>
+      <Replay key={selected} selected={selected} />
+    </>
   );
 }
 

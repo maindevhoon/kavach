@@ -119,7 +119,7 @@ export function createRideFrames(
       }
 
       const sheet = Math.floor(index / framesPerSheet);
-      if (index < lastRideFrame) {
+      if (index > 0 && index < lastRideFrame) {
         prepare(sheet);
         prepare(sheet + direction);
       }

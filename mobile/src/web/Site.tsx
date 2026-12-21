@@ -1,19 +1,77 @@
-import { useEffect, useLayoutEffect, useState } from "react";
-import QRCode from "qrcode";
-import { Demos } from "./Demos";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { Ride } from "./Ride";
 import "./site.css";
 
 const repo = "https://github.com/maindevhoon/kavach";
+const Demos = lazy(() =>
+  import("./Demos").then(({ Demos }) => ({ default: Demos })),
+);
+
+function useNearViewport(section: RefObject<HTMLElement | null>) {
+  const [ready, setReady] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
+  useEffect(() => {
+    const element = section.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setReady(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "720px 0px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [section]);
+  return ready;
+}
+
+function DemoSection() {
+  const section = useRef<HTMLElement>(null);
+  const ready = useNearViewport(section);
+  const loading = (
+    <p className="demo-loading" role="status">
+      Loading replays…
+    </p>
+  );
+  return (
+    <section id="demos" ref={section} className="section demos">
+      <div className="wrap">
+        <div className="section-heading">
+          <h2>Try the check-in flow</h2>
+          <p>
+            Explore four replays in your browser. They use example data and send
+            no alerts.
+          </p>
+        </div>
+        <Suspense fallback={loading}>{ready ? <Demos /> : loading}</Suspense>
+      </div>
+    </section>
+  );
+}
 
 function Download() {
+  const section = useRef<HTMLElement>(null);
+  const ready = useNearViewport(section);
   const [download, setDownload] = useState<{
     url: string;
-    qr: string;
     local: boolean;
   }>();
+  const [qr, setQr] = useState<string>();
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController();
     const configured = process.env.EXPO_PUBLIC_APK_URL?.trim();
     void (async () => {
@@ -34,22 +92,23 @@ function Download() {
           )
             return;
         }
-        const qr = await QRCode.toDataURL(url.href, {
+        if (controller.signal.aborted) return;
+        setDownload({
+          url: url.href,
+          local:
+            url.protocol === "http:" &&
+            /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.|localhost$)/.test(
+              url.hostname,
+            ),
+        });
+        const { default: QRCode } = await import("qrcode");
+        const image = await QRCode.toDataURL(url.href, {
           width: 296,
           margin: 4,
           errorCorrectionLevel: "M",
           color: { dark: "#251e19", light: "#FFFFFF" },
         });
-        if (!controller.signal.aborted)
-          setDownload({
-            url: url.href,
-            qr,
-            local:
-              url.protocol === "http:" &&
-              /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.|localhost$)/.test(
-                url.hostname,
-              ),
-          });
+        if (!controller.signal.aborted) setQr(image);
       } catch {
         // The build guide remains available when a hosted APK is absent.
       } finally {
@@ -57,10 +116,10 @@ function Download() {
       }
     })();
     return () => controller.abort();
-  }, []);
+  }, [ready]);
 
   return (
-    <section id="download" className="section download">
+    <section id="download" ref={section} className="section download">
       <div className="wrap download-panel">
         <div>
           <p className="meta">Standalone Android app</p>
@@ -90,7 +149,7 @@ function Download() {
             </a>
           </div>
         </div>
-        {download ? (
+        {download && qr ? (
           <figure className="qr">
             <a
               href={download.url}
@@ -100,7 +159,7 @@ function Download() {
               <img
                 width="220"
                 height="220"
-                src={download.qr}
+                src={qr}
                 alt="QR code for the Kavach Android APK"
               />
             </a>
@@ -109,13 +168,13 @@ function Download() {
               {download.local && "Connect it to the same Wi-Fi network."}
             </figcaption>
           </figure>
-        ) : (
+        ) : !loaded || !download ? (
           <p className="download-status" role="status">
             {loaded
               ? "The APK is unavailable on this host. Use the Android build guide to create it."
               : "Checking for the Android download…"}
           </p>
-        )}
+        ) : null}
       </div>
     </section>
   );
@@ -123,6 +182,7 @@ function Download() {
 
 export default function WebApp() {
   useLayoutEffect(() => {
+    document.getElementById("opening-poster")?.remove();
     if (location.hash) {
       document
         .getElementById(location.hash.slice(1))
@@ -215,6 +275,7 @@ export default function WebApp() {
                   width="540"
                   height="1200"
                   decoding="async"
+                  fetchPriority="low"
                 />
                 <img
                   src="/kavach/product/check-in-540.webp"
@@ -224,6 +285,7 @@ export default function WebApp() {
                   width="540"
                   height="1200"
                   decoding="async"
+                  fetchPriority="low"
                 />
               </div>
               <figcaption className="meta">
@@ -263,7 +325,7 @@ export default function WebApp() {
             </div>
           </div>
         </section>
-        <Demos />
+        <DemoSection />
         <section id="team" className="section team">
           <div className="wrap">
             <div className="section-heading">
