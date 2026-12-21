@@ -39,6 +39,14 @@ if (showcaseBundle) {
       const earlyImage = location.hash === "#download"
         ? document.querySelector('meta[name="kavach-apk-qr"]')?.content
         : !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "/kavach/film/phone.webp" : null;
+      if (earlyImage && !location.hash) {
+        const film = document.createElement("link");
+        film.rel = "preload";
+        film.as = "fetch";
+        film.crossOrigin = "anonymous";
+        film.href = "/kavach/film/cab-v2.mp4";
+        document.head.append(film);
+      }
       if (earlyImage) {
         const preload = document.createElement("link");
         preload.rel = "preload";

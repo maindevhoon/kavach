@@ -74,16 +74,35 @@ export function Ride() {
     // The decoder runs at normal speed. Scroll only controls the two shots
     // and the phone transition, so it never waits on a seek or a download.
     let playing = false;
+    let loading = false;
+    let objectUrl: string | undefined;
+    const controller = new AbortController();
+    async function loadClip() {
+      if (!video || loading) return;
+      loading = true;
+      try {
+        const response = await fetch("/kavach/film/cab-v2.mp4", {
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const blob = await response.blob();
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        video.src = objectUrl;
+        playback(target > 0.04 && lastProgress < 0.46);
+      } catch {
+        // The two photographic shots still follow scroll when offline.
+      }
+    }
     function playback(inView: boolean) {
       if (!video) return;
       if (
-        !video.src &&
         !motionPreference.matches &&
         (inView || window.scrollY < window.innerHeight)
-      ) {
-        video.src = "/kavach/film/cab-v2.mp4";
-      }
-      const play = inView && !motionPreference.matches && !document.hidden;
+      )
+        void loadClip();
+      const play =
+        !!objectUrl && inView && !motionPreference.matches && !document.hidden;
       if (play === playing) return;
       playing = play;
       if (play && !video.ended) void video.play().catch(() => {});
@@ -257,6 +276,8 @@ export function Ride() {
       active = false;
       document.removeEventListener("visibilitychange", visibility);
       video.pause();
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measureScene);
