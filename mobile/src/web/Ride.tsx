@@ -272,7 +272,8 @@ export function Ride() {
           hidden={!cueVisible}
           onClick={startScrolling}
         >
-          Scroll down <span aria-hidden="true">↓</span>
+          Scroll down{" "}
+          <span className="site-icon icon-down" aria-hidden="true" />
         </button>
         <div
           className="ride-phone"

@@ -77,14 +77,16 @@ function Download() {
           <div className="download-actions">
             {download && (
               <a className="button primary" href={download.url} download>
-                Download APK <span aria-hidden="true">↓</span>
+                Download APK{" "}
+                <span className="site-icon icon-download" aria-hidden="true" />
               </a>
             )}
             <a
               className="button secondary"
               href={repo + "/blob/main/docs/android.md"}
             >
-              Android build guide <span aria-hidden="true">↗</span>
+              Android build guide{" "}
+              <span className="site-icon icon-external" aria-hidden="true" />
             </a>
           </div>
         </div>
@@ -170,7 +172,8 @@ export default function WebApp() {
             <a href="#build">Build notes</a>
           </nav>
           <a href="#download" className="button primary">
-            Get the APK <span aria-hidden="true">↓</span>
+            Get the APK{" "}
+            <span className="site-icon icon-down" aria-hidden="true" />
           </a>
         </div>
       </header>
@@ -189,10 +192,12 @@ export default function WebApp() {
               </p>
               <div className="about-links">
                 <a className="button primary" href="#demos">
-                  Try a replay <span aria-hidden="true">↓</span>
+                  Try a replay{" "}
+                  <span className="site-icon icon-down" aria-hidden="true" />
                 </a>
                 <a className="text-link" href="#download">
-                  Get the Android app <span aria-hidden="true">↘</span>
+                  Get the Android app{" "}
+                  <span className="site-icon icon-down" aria-hidden="true" />
                 </a>
               </div>
               <p className="product-note">
@@ -306,9 +311,10 @@ export default function WebApp() {
                 <a href={repo + href} key={title} className="note">
                   <h3>{title}</h3>
                   <p>{detail}</p>
-                  <span className="note-arrow" aria-hidden="true">
-                    ↗
-                  </span>
+                  <span
+                    className="site-icon icon-external note-arrow"
+                    aria-hidden="true"
+                  />
                 </a>
               ))}
             </div>
@@ -324,7 +330,10 @@ export default function WebApp() {
             </a>
             <a href="#demos">Demos</a>
             <a href="#download">Android APK</a>
-            <a href={repo}>GitHub ↗</a>
+            <a href={repo} className="footer-external">
+              GitHub{" "}
+              <span className="site-icon icon-external" aria-hidden="true" />
+            </a>
           </div>
           <p>
             Kavach is an experimental safety companion. It cannot summon
