@@ -34,7 +34,7 @@ The SAM demonstration runs the Lambda handler with local substitutes for state, 
 
 ## Web showcase
 
-The web build opens with the scroll-controlled cab scenes and includes four interactive replays. The replays use example data and require no sensor permissions.
+The web build opens with a scroll-controlled cab ride and includes four interactive replays. The replays use example data and require no sensor permissions.
 
 From `mobile/`, run `npm ci`, `npm run build:web`, and `npx expo serve --port 8082`. For a hosted download, set `EXPO_PUBLIC_APK_URL` to the signed APK's reachable download URL before building. You can also place the APK at `mobile/public/Kavach-Ghar.apk` to serve it with the web build. The public site’s download button and QR code both use the [signed Android demo release](https://github.com/maindevhoon/kavach/releases/tag/android-demo-v1). Use `npm run test:showcase` to test the web experience against the running preview.
 

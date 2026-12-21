@@ -242,7 +242,7 @@ export function Ride() {
           className="ride-film"
           ref={film}
           role="img"
-          aria-label="A woman and a child on separate cab rides. The child lifts their phone."
+          aria-label="A child looks out the window on a solo cab ride, then lifts their phone."
         >
           <img alt="" src={framePath(0)} fetchPriority="high" />
         </div>
