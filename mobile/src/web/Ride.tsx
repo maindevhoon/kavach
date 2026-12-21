@@ -5,6 +5,11 @@ const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const easeInOut = (value: number) => value * value * (3 - 2 * value);
 const phase = (progress: number, start: number, end: number) =>
   easeInOut(clamp((progress - start) / (end - start)));
+// Give the cab footage more of the available scroll while retaining the phone cues.
+const timelineAt = (scrollProgress: number) =>
+  scrollProgress <= 0.7
+    ? scrollProgress * (0.58 / 0.7)
+    : 0.58 + (scrollProgress - 0.7) * (0.42 / 0.3);
 const frameAt = (progress: number) =>
   Math.round(clamp(progress / 0.58) * lastRideFrame);
 
@@ -50,6 +55,7 @@ export function Ride() {
   const film = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const phone = useRef<HTMLDivElement>(null);
+  const [cueVisible, setCueVisible] = useState(true);
   const [phoneVisible, setPhoneVisible] = useState(false);
   const [gestureComplete, setGestureComplete] = useState(false);
   const [userResponded, setUserResponded] = useState(false);
@@ -75,6 +81,7 @@ export function Ride() {
     let endPosition = 47;
     let sectionTop = 0;
     let phoneShown = false;
+    let cueShown = true;
     let hasTapped = false;
     let from: Corner[] = [];
     let to: Corner[] = [];
@@ -84,11 +91,22 @@ export function Ride() {
 
     function measureScene() {
       if (!scene || !root || !device || !container) return;
+      if (motionPreference.matches) {
+        device.style.removeProperty("transform");
+        scene.style.removeProperty("--cue-opacity");
+        phoneShown = true;
+        cueShown = true;
+        hasTapped = false;
+        setPhoneVisible(true);
+        setCueVisible(true);
+        setGestureComplete(false);
+        return;
+      }
       const filmStyle = getComputedStyle(container);
       startPosition = parseFloat(filmStyle.getPropertyValue("--film-start"));
       endPosition = parseFloat(filmStyle.getPropertyValue("--film-end"));
       const width = scene.clientWidth;
-      const height = scene.clientHeight;
+      const height = container.clientHeight;
       const cover = Math.max(width / 960, height / 540);
       deviceWidth = Math.max(device.offsetWidth, 1);
       deviceHeight = Math.max(device.offsetHeight, 1);
@@ -111,7 +129,7 @@ export function Ride() {
         [deviceWidth, deviceHeight],
         [0, deviceHeight],
       ];
-      visibleTravel = Math.max(1, root.offsetHeight - innerHeight);
+      visibleTravel = Math.max(1, root.offsetHeight - scene.offsetHeight);
       sectionTop = root.getBoundingClientRect().top + scrollY;
       lastProgress = -1;
       measure();
@@ -124,7 +142,7 @@ export function Ride() {
     function render(time: number) {
       if (!scene || !surface) return;
       raf = 0;
-      const reduced = motionPreference.matches;
+      if (motionPreference.matches) return;
       const elapsed = lastTime ? Math.min(48, time - lastTime) : 16;
       lastTime = time;
       const delta = target - smoothed;
@@ -132,11 +150,21 @@ export function Ride() {
         Math.abs(delta) < 0.0008
           ? delta
           : delta * (1 - Math.exp(-elapsed / 38));
-      const progress = reduced ? 0.88 : smoothed;
-      if (!reduced && target < 1)
-        frames?.paint(frameAt(progress), direction, frameAt(target));
+      const progress = timelineAt(smoothed);
+      if (target < 1)
+        frames?.paint(
+          frameAt(progress),
+          direction,
+          frameAt(timelineAt(target)),
+        );
       if (progress === lastProgress) return;
       lastProgress = progress;
+      const hintOpacity = 1 - phase(smoothed, 0.025, 0.105);
+      scene.style.setProperty("--cue-opacity", hintOpacity.toFixed(3));
+      if (hintOpacity > 0 !== cueShown) {
+        cueShown = hintOpacity > 0;
+        setCueVisible(cueShown);
+      }
       if (startPosition !== endPosition) {
         const reframing = phase(progress, 0.19, 0.49);
         surface.style.objectPosition = `${startPosition + (endPosition - startPosition) * reframing}% 50%`;
@@ -146,9 +174,8 @@ export function Ride() {
       const black = phase(progress, 0.584, 0.751);
       const reveal = phase(progress, 0.603, 0.731);
       const screenReveal = phase(progress, 0.66, 0.79);
-      const pressDepth = reduced
-        ? 0
-        : phase(progress, 0.87, 0.902) * (1 - phase(progress, 0.908, 0.932));
+      const pressDepth =
+        phase(progress, 0.87, 0.902) * (1 - phase(progress, 0.908, 0.932));
       scene.style.setProperty("--black", black.toFixed(3));
       scene.style.setProperty("--reveal", reveal.toFixed(3));
       scene.style.setProperty("--screen-reveal", screenReveal.toFixed(3));
@@ -164,7 +191,7 @@ export function Ride() {
       }
       scene.style.setProperty("--tap-depth", pressDepth.toFixed(3));
       const shown = screenReveal >= 0.98;
-      const tapped = !reduced && progress >= 0.934;
+      const tapped = progress >= 0.934;
       if (shown !== phoneShown) {
         phoneShown = shown;
         setPhoneVisible(shown);
@@ -173,10 +200,11 @@ export function Ride() {
         hasTapped = tapped;
         setGestureComplete(tapped);
       }
-      if (!reduced && smoothed !== target) schedule();
+      if (smoothed !== target) schedule();
     }
 
     function measure() {
+      if (motionPreference.matches) return;
       const next = clamp((scrollY - sectionTop) / visibleTravel);
       if (next !== target) direction = Math.sign(next - target);
       target = next;
@@ -196,6 +224,18 @@ export function Ride() {
       motionPreference.removeEventListener("change", measureScene);
     };
   }, []);
+
+  function startScrolling() {
+    const root = section.current;
+    const scene = stage.current;
+    if (!root || !scene) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = reduced ? scene.clientHeight / 2 : scene.clientHeight * 0.8;
+    scrollTo({
+      top: scrollY + root.getBoundingClientRect().top + step,
+      behavior: reduced ? "instant" : "smooth",
+    });
+  }
 
   const safe = userResponded || gestureComplete;
   return (
@@ -217,6 +257,14 @@ export function Ride() {
           <canvas ref={canvas} width="960" height="540" aria-hidden="true" />
         </div>
         <div className="ride-black" aria-hidden="true" />
+        <button
+          type="button"
+          className="ride-cue"
+          hidden={!cueVisible}
+          onClick={startScrolling}
+        >
+          Scroll down <span aria-hidden="true">↓</span>
+        </button>
         <div
           className="ride-phone"
           ref={phone}

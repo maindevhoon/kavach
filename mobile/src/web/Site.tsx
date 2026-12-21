@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Demos } from "./Demos";
 import { Ride } from "./Ride";
@@ -120,6 +120,36 @@ function Download() {
 }
 
 export default function WebApp() {
+  useLayoutEffect(() => {
+    if (location.hash) {
+      document
+        .getElementById(location.hash.slice(1))
+        ?.scrollIntoView({ behavior: "instant" });
+      return;
+    }
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      PerformanceNavigationTiming | undefined;
+    if (navigation?.type !== "reload") return;
+
+    const restoration = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    scrollTo({ top: 0, behavior: "instant" });
+    let frame = 0;
+    const restore = () => {
+      frame = requestAnimationFrame(() => {
+        history.scrollRestoration = restoration;
+      });
+    };
+    if (document.readyState === "complete") restore();
+    else window.addEventListener("pageshow", restore, { once: true });
+
+    return () => {
+      window.removeEventListener("pageshow", restore);
+      cancelAnimationFrame(frame);
+      history.scrollRestoration = restoration;
+    };
+  }, []);
+
   useEffect(() => {
     document.title = "Kavach | A check-in for the way home";
   }, []);

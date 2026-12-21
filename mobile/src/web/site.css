@@ -60,7 +60,7 @@ p { line-height: 1.65; }
 .button.secondary:hover { background: var(--linen); }
 .text-link { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; color: var(--accent); text-underline-offset: 4px; }
 
-.ride { min-height: 390svh; background: #000; position: relative; }
+.ride { min-height: 400svh; background: #000; position: relative; }
 .ride-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; isolation: isolate; display: grid; place-items: center; }
 .ride-film, .ride-film > *, .ride-black { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ride-film { z-index: -2; --film-start: 47%; --film-end: 47%; }
@@ -70,6 +70,31 @@ p { line-height: 1.65; }
   .ride-film { --film-start: 59%; --film-end: 42%; }
 }
 .ride-black { z-index: -1; background: #000; opacity: var(--black, 0); }
+.ride-cue {
+  --cue-inset: max(22px, calc(env(safe-area-inset-bottom) + 12px));
+  position: absolute;
+  bottom: var(--cue-inset);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 15px;
+  border: 1px solid #fff8ed80;
+  border-radius: 999px;
+  background: #191613da;
+  color: #fff8ed;
+  font-size: .84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: var(--cue-opacity, 1);
+  z-index: 1;
+}
+.ride-cue[hidden] { display: none; }
+.ride-cue:hover { background: #191613; }
+.ride-cue:focus-visible { outline-color: #fff8ed; }
+.ride-cue span { font-size: 1.05rem; line-height: 1; }
 .ride-phone {
   position: relative;
   width: min(310px, 77vw, 46svh);
@@ -247,7 +272,6 @@ p { line-height: 1.65; }
 .site-footer p { font-size: .86rem; color: #e3cfc1; margin-top: 16px; }
 
 @media(max-width: 760px) {
-  .ride { min-height: 365svh; }
   .ride-phone { border-radius: 35px; }
   .ride-screen { border-radius: 29px; }
   .section-heading, .credits > div { flex-direction: column; align-items: start; }
@@ -277,6 +301,10 @@ p { line-height: 1.65; }
 }
 @media(prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .ride { min-height: 100svh; }
-  .ride-stage { position: relative; }
+  .ride { min-height: 200svh; }
+  .ride-stage { position: relative; height: 200svh; grid-template-rows: repeat(2, 100svh); }
+  .ride-film { height: 100svh; }
+  .ride-film canvas, .ride-black { display: none; }
+  .ride-cue { bottom: calc(100svh + var(--cue-inset)); }
+  .ride-phone { grid-row: 2; --reveal: 1; --screen-reveal: 1; --tap-depth: 0; }
 }

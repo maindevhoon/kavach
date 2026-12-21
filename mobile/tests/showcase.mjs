@@ -23,6 +23,13 @@ try {
     await page.locator(".ride-phone").getAttribute("aria-hidden"),
     "true",
   );
+  const cue = page.getByRole("button", { name: "Scroll down", exact: true });
+  await cue.click();
+  await page.locator(".ride-film canvas").waitFor({ state: "visible" });
+  assert.equal(
+    await page.locator(".ride-phone").getAttribute("aria-hidden"),
+    "true",
+  );
 
   async function scrollRide(progress) {
     await page.evaluate((position) => {
@@ -39,6 +46,11 @@ try {
     .waitFor();
   await scrollRide(0.99);
   await page.getByText("You’re checked in.", { exact: true }).waitFor();
+  await page.reload();
+  await cue.waitFor();
+  await page.waitForFunction(
+    () => scrollY < 2 && document.querySelector(".ride-phone").inert,
+  );
   await scrollRide(0);
   await page.waitForFunction(() => {
     const stage = document.querySelector(".ride-stage");
@@ -87,10 +99,18 @@ try {
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(url);
+  await cue.waitFor();
+  assert(
+    await page
+      .locator(".ride-phone")
+      .evaluate((phone) => phone.getBoundingClientRect().top >= innerHeight),
+  );
+  await cue.click();
   await page
     .locator(".ride-phone")
     .getByRole("button", { name: "I’m safe", exact: true })
-    .waitFor();
+    .click();
+  await page.getByText("You’re checked in.", { exact: true }).waitFor();
   assert(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
