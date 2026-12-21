@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { createRideFrames, lastRideFrame, ridePoster } from "./RideFrames";
 
-const lastFrame = 169;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const easeInOut = (value: number) => value * value * (3 - 2 * value);
 const phase = (progress: number, start: number, end: number) =>
   easeInOut(clamp((progress - start) / (end - start)));
-const framePath = (index: number) =>
-  "/kavach/ride/" + String(index).padStart(3, "0") + ".jpg";
+const frameAt = (progress: number) =>
+  Math.round(clamp(progress / 0.58) * lastRideFrame);
 
 type Corner = [number, number];
 
@@ -48,6 +48,7 @@ export function Ride() {
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const film = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   const phone = useRef<HTMLDivElement>(null);
   const [phoneVisible, setPhoneVisible] = useState(false);
   const [gestureComplete, setGestureComplete] = useState(false);
@@ -57,21 +58,22 @@ export function Ride() {
     const root = section.current;
     const scene = stage.current;
     const container = film.current;
+    const surface = canvas.current;
     const device = phone.current;
-    if (!root || !scene || !container || !device) return;
+    if (!root || !scene || !container || !surface || !device) return;
 
     const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
-    const ready = new Map<number, HTMLImageElement>();
-    const pending = new Set<number>();
-    const failed = new Set<number>();
+    const frames = createRideFrames(surface, schedule, scene.clientWidth < 760);
     let active = true;
     let raf = 0;
     let target = 0;
     let smoothed = 0;
-    let displayed = 0;
-    let requested = 0;
     let direction = 1;
     let lastTime = 0;
+    let lastProgress = -1;
+    let startPosition = 47;
+    let endPosition = 47;
+    let sectionTop = 0;
     let phoneShown = false;
     let hasTapped = false;
     let from: Corner[] = [];
@@ -81,13 +83,17 @@ export function Ride() {
     let visibleTravel = 1;
 
     function measureScene() {
-      if (!scene || !root || !device) return;
+      if (!scene || !root || !device || !container) return;
+      const filmStyle = getComputedStyle(container);
+      startPosition = parseFloat(filmStyle.getPropertyValue("--film-start"));
+      endPosition = parseFloat(filmStyle.getPropertyValue("--film-end"));
       const width = scene.clientWidth;
       const height = scene.clientHeight;
       const cover = Math.max(width / 960, height / 540);
       deviceWidth = Math.max(device.offsetWidth, 1);
       deviceHeight = Math.max(device.offsetHeight, 1);
-      const originX = (width - 960 * cover) * 0.47 - (width - deviceWidth) / 2;
+      const originX =
+        ((width - 960 * cover) * endPosition) / 100 - (width - deviceWidth) / 2;
       const originY = (height - 540 * cover) / 2 - (height - deviceHeight) / 2;
       const handsetInFilm: Corner[] = [
         [301, 142],
@@ -106,6 +112,8 @@ export function Ride() {
         [0, deviceHeight],
       ];
       visibleTravel = Math.max(1, root.offsetHeight - innerHeight);
+      sectionTop = root.getBoundingClientRect().top + scrollY;
+      lastProgress = -1;
       measure();
     }
 
@@ -113,38 +121,8 @@ export function Ride() {
       if (active && !raf) raf = requestAnimationFrame(render);
     }
 
-    function prepare(index: number) {
-      if (
-        index < 0 ||
-        index > lastFrame ||
-        ready.has(index) ||
-        pending.has(index) ||
-        failed.has(index)
-      )
-        return;
-      pending.add(index);
-      const image = new Image();
-      image.alt = "";
-      image.src = framePath(index);
-      void image
-        .decode()
-        .then(() => {
-          if (!active) return;
-          if (
-            Math.abs(index - requested) <= 16 ||
-            index === lastFrame ||
-            index === 0
-          ) {
-            ready.set(index, image);
-          }
-          schedule();
-        })
-        .catch(() => failed.add(index))
-        .finally(() => pending.delete(index));
-    }
-
     function render(time: number) {
-      if (!scene || !container) return;
+      if (!scene || !surface) return;
       raf = 0;
       const reduced = motionPreference.matches;
       const elapsed = lastTime ? Math.min(48, time - lastTime) : 16;
@@ -153,28 +131,15 @@ export function Ride() {
       smoothed +=
         Math.abs(delta) < 0.0008
           ? delta
-          : delta * (1 - Math.exp(-elapsed / 85));
+          : delta * (1 - Math.exp(-elapsed / 38));
       const progress = reduced ? 0.88 : smoothed;
-      requested = Math.round(clamp(progress / 0.58) * lastFrame);
-      prepare(requested);
-      const image = ready.get(requested);
-      if (image && requested !== displayed) {
-        container.replaceChildren(image);
-        displayed = requested;
-      }
-
-      for (const key of ready.keys()) {
-        if (
-          key !== displayed &&
-          key !== 0 &&
-          key !== lastFrame &&
-          Math.abs(key - requested) > 13
-        ) {
-          ready.delete(key);
-        }
-      }
-      for (let step = 1; step <= 8 && pending.size < 10; step++) {
-        prepare(requested + step * (step % 3 === 0 ? -direction : direction));
+      if (!reduced && target < 1)
+        frames?.paint(frameAt(progress), direction, frameAt(target));
+      if (progress === lastProgress) return;
+      lastProgress = progress;
+      if (startPosition !== endPosition) {
+        const reframing = phase(progress, 0.19, 0.49);
+        surface.style.objectPosition = `${startPosition + (endPosition - startPosition) * reframing}% 50%`;
       }
 
       const handoff = phase(progress, 0.649, 0.804);
@@ -212,21 +177,19 @@ export function Ride() {
     }
 
     function measure() {
-      if (!root) return;
-      const next = clamp(-root.getBoundingClientRect().top / visibleTravel);
+      const next = clamp((scrollY - sectionTop) / visibleTravel);
       if (next !== target) direction = Math.sign(next - target);
       target = next;
       schedule();
     }
 
-    prepare(0);
-    prepare(lastFrame);
     window.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measureScene);
     motionPreference.addEventListener("change", measureScene);
     measureScene();
     return () => {
       active = false;
+      frames?.dispose();
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measureScene);
@@ -244,7 +207,14 @@ export function Ride() {
           role="img"
           aria-label="A child looks out the window on a solo cab ride, then lifts their phone."
         >
-          <img alt="" src={framePath(0)} fetchPriority="high" />
+          <img
+            alt=""
+            src={ridePoster}
+            width="960"
+            height="540"
+            fetchPriority="high"
+          />
+          <canvas ref={canvas} width="960" height="540" aria-hidden="true" />
         </div>
         <div className="ride-black" aria-hidden="true" />
         <div

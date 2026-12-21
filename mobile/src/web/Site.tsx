@@ -173,18 +173,22 @@ export default function WebApp() {
             <figure className="product-proof">
               <div className="proof-screens">
                 <img
-                  src="/kavach/product/saferoute.jpg"
+                  src="/kavach/product/saferoute-540.webp"
+                  srcSet="/kavach/product/saferoute-324.webp 324w, /kavach/product/saferoute-540.webp 540w"
+                  sizes="(max-width: 600px) 42vw, 245px"
                   alt="Kavach Android route replay with a map and traffic alert"
                   width="540"
                   height="1200"
-                  loading="lazy"
+                  decoding="async"
                 />
                 <img
-                  src="/kavach/product/check-in.jpg"
+                  src="/kavach/product/check-in-540.webp"
+                  srcSet="/kavach/product/check-in-324.webp 324w, /kavach/product/check-in-540.webp 540w"
+                  sizes="(max-width: 600px) 42vw, 245px"
                   alt="Kavach Android safety check-in with a countdown and I’m safe button"
                   width="540"
                   height="1200"
-                  loading="lazy"
+                  decoding="async"
                 />
               </div>
               <figcaption className="meta">

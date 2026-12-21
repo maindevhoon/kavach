@@ -14,6 +14,11 @@ try {
   await page.waitForFunction(
     () => document.querySelector(".ride-film img")?.naturalWidth > 0,
   );
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".proof-screens img")].every(
+      (image) => image.naturalWidth > 0 && image.currentSrc.endsWith(".webp"),
+    ),
+  );
   assert.equal(
     await page.locator(".ride-phone").getAttribute("aria-hidden"),
     "true",
@@ -65,6 +70,21 @@ try {
     .waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  // The preview timeline must still scrub when the detailed frames are unavailable.
+  await page.route("**/kavach/film/compact-*.webp", (route) => route.abort());
+  await page.goto(url);
+  await page.locator(".ride-film img").waitFor();
+  const picture = page.locator(".ride-film canvas");
+  await scrollRide(0.22);
+  await picture.waitFor({ state: "visible" });
+  const before = await picture.evaluate((canvas) => canvas.toDataURL());
+  await scrollRide(0.52);
+  await page.waitForFunction(
+    (previousFrame) =>
+      document.querySelector(".ride-film canvas").toDataURL() !== previousFrame,
+    before,
+  );
+
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(url);
   await page

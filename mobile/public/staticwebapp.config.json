@@ -1,6 +1,21 @@
 {
+  "routes": [
+    {
+      "route": "/kavach/film/*",
+      "headers": { "cache-control": "public, max-age=86400" }
+    },
+    {
+      "route": "/kavach/product/*",
+      "headers": { "cache-control": "public, max-age=86400" }
+    }
+  ],
+  "mimeTypes": { ".webp": "image/webp" },
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/_expo/*", "/assets/*", "/*.{js,css,json,png,jpg,jpeg,svg,ico,ttf,woff,woff2,apk}"]
+    "exclude": [
+      "/_expo/*",
+      "/assets/*",
+      "/*.{js,css,json,png,jpg,jpeg,webp,svg,ico,ttf,woff,woff2,apk}"
+    ]
   }
 }
