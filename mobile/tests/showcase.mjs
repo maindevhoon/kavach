@@ -83,8 +83,11 @@ try {
     .waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  // The preview timeline must still scrub when the detailed frames are unavailable.
+  // The quick preview must still scrub when larger frame sheets are unavailable.
   await page.route("**/kavach/film/compact-*.webp", (route) => route.abort());
+  await page.route("**/kavach/film/preview-dense-*.webp", (route) =>
+    route.abort(),
+  );
   await page.goto(url);
   await page.locator(".ride-film img").waitFor();
   const picture = page.locator(".ride-film canvas");

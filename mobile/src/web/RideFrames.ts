@@ -27,6 +27,7 @@ export function createRideFrames(
   const pending = new Set<number>();
   const failed = new Set<number>();
   const previews: HTMLImageElement[] = [];
+  let fastPreview: HTMLImageElement | undefined;
   let end: HTMLImageElement | undefined;
   let started = false;
   let active = true;
@@ -97,9 +98,17 @@ export function createRideFrames(
     paint(index: number, direction: number) {
       if (!started) {
         started = true;
-        // Prioritize the first half so the opening can advance on a cold load.
+        // A small strip covers the ride while the denser frames transfer.
+        void load("preview-fast", "high")
+          .then((image) => {
+            if (active) {
+              fastPreview = image;
+              onReady();
+            }
+          })
+          .catch(() => {});
         for (const part of [0, 1]) {
-          void load(`preview-dense-${part}`, part === 0 ? "high" : "auto")
+          void load(`preview-dense-${part}`, part === 0 ? "auto" : "low")
             .then((image) => {
               if (active) {
                 previews[part] = image;
@@ -138,18 +147,25 @@ export function createRideFrames(
       } else {
         const previewFrame = Math.round(index / previewStep);
         const part = Math.floor(previewFrame / previewsPerSheet);
-        const source = previews[part] ?? previews[0];
-        const cell = previews[part]
-          ? previewFrame % previewsPerSheet
-          : previewsPerSheet - 1;
-        if (source)
-          draw(source, cell, previewColumns, previewWidth, previewHeight);
+        const preview = previews[part];
+        if (preview) {
+          draw(
+            preview,
+            previewFrame % previewsPerSheet,
+            previewColumns,
+            previewWidth,
+            previewHeight,
+          );
+        } else if (fastPreview) {
+          draw(fastPreview, Math.round(index / 8), 6, 192, 108);
+        }
       }
     },
     dispose() {
       active = false;
       sheets.clear();
       previews.length = 0;
+      fastPreview = undefined;
     },
   };
 }

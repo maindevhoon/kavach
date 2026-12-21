@@ -36,15 +36,16 @@ if (showcaseBundle) {
     ${hasConfiguredApk ? `<meta name="kavach-apk-qr" content="${qrPath}">` : ""}
     <script>
       if (location.hash) document.documentElement.setAttribute("data-section-link", "");
-      if (location.hash === "#download") {
-        const apkQr = document.querySelector('meta[name="kavach-apk-qr"]');
-        if (apkQr) {
-          const preload = document.createElement("link");
-          preload.rel = "preload";
-          preload.as = "image";
-          preload.href = apkQr.content;
-          document.head.append(preload);
-        }
+      const earlyImage = location.hash === "#download"
+        ? document.querySelector('meta[name="kavach-apk-qr"]')?.content
+        : !location.hash ? "/kavach/film/preview-fast.webp" : null;
+      if (earlyImage) {
+        const preload = document.createElement("link");
+        preload.rel = "preload";
+        preload.as = "image";
+        preload.href = earlyImage;
+        preload.fetchPriority = "low";
+        document.head.append(preload);
       }
     </script>
     <style>
