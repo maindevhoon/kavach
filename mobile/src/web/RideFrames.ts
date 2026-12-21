@@ -24,6 +24,7 @@ export function createRideFrames(
   let active = true;
   let current = 0;
   let direction = 1;
+  let keyframes: HTMLImageElement | undefined;
   function nearby(sheet: number) {
     const ahead = (sheet - current) * direction;
     return ahead >= -1 && ahead <= 2;
@@ -35,7 +36,7 @@ export function createRideFrames(
   function load(name: string, priority: HTMLImageElement["fetchPriority"]) {
     const image = new Image();
     image.fetchPriority = priority;
-    image.src = assetPath + name + ".webp";
+    image.src = assetPath + name;
     return image.decode().then(() => image);
   }
 
@@ -53,15 +54,14 @@ export function createRideFrames(
 
     pending.add(sheet);
     const priority = sheet === current ? "high" : "auto";
-    void load("wide-" + sheet, priority)
+    void load("wide-" + sheet + ".webp", priority)
       .catch(() => {
         // Only downgrade after a real failure, never while waiting for data.
         if (active && nearby(sheet))
-          return load("compact-" + sheet, priority);
+          return load("compact-" + sheet + ".webp", priority);
       })
       .then((image) => {
-        if (active && image && nearby(sheet))
-          sheets.set(sheet, image);
+        if (active && image && nearby(sheet)) sheets.set(sheet, image);
       })
       .catch(() => failed.add(sheet))
       .finally(() => {
@@ -92,7 +92,17 @@ export function createRideFrames(
       canvas.style.visibility = "visible";
   }
 
-  void load("phone", "low")
+  // The first frame of every sheet fits in a single small transfer.
+  // This keeps distant scroll targets available even on high-latency links.
+  void load("keyframes.avif", "high")
+    .then((image) => {
+      if (active) {
+        keyframes = image;
+        onReady();
+      }
+    })
+    .catch(() => {});
+  void load("phone.webp", "low")
     .then((image) => {
       if (active) {
         end = image;
@@ -123,8 +133,16 @@ export function createRideFrames(
         return;
       }
 
-      // At a slow network boundary, hold the nearest sharp frame until
-      // onReady repaints the requested frame, even after scrolling stops.
+      // Never stretch a thumbnail. Use a source-size keyframe until the
+      // exact frame arrives, then repaint even if scrolling has stopped.
+      if (!sheets.has(current) && keyframes) {
+        const cell =
+          direction > 0
+            ? current
+            : Math.min(current + 1, Math.floor(lastRideFrame / framesPerSheet));
+        draw(keyframes, cell, width);
+        return;
+      }
       const sheet = sheets.has(current) ? current : current - direction;
       const image = sheets.get(sheet);
       if (!image) return;
@@ -139,6 +157,7 @@ export function createRideFrames(
       active = false;
       sheets.clear();
       drawnImage = undefined;
+      keyframes = undefined;
       end = undefined;
     },
   };

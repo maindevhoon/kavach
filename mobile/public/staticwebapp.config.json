@@ -13,13 +13,13 @@
       "headers": { "cache-control": "public, max-age=86400" }
     }
   ],
-  "mimeTypes": { ".webp": "image/webp" },
+  "mimeTypes": { ".webp": "image/webp", ".avif": "image/avif" },
   "navigationFallback": {
     "rewrite": "/index.html",
     "exclude": [
       "/_expo/*",
       "/assets/*",
-      "/*.{js,css,json,png,jpg,jpeg,webp,svg,ico,ttf,woff,woff2,apk}"
+      "/*.{js,css,json,png,jpg,jpeg,webp,avif,svg,ico,ttf,woff,woff2,apk}"
     ]
   }
 }

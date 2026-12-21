@@ -38,7 +38,7 @@ if (showcaseBundle) {
       if (location.hash) document.documentElement.setAttribute("data-section-link", "");
       const earlyImage = location.hash === "#download"
         ? document.querySelector('meta[name="kavach-apk-qr"]')?.content
-        : !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "/kavach/film/wide-0.webp" : null;
+        : !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "/kavach/film/keyframes.avif" : null;
       if (earlyImage) {
         const preload = document.createElement("link");
         preload.rel = "preload";

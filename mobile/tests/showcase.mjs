@@ -149,7 +149,25 @@ try {
   await picture.waitFor({ state: "hidden" });
   await cue.waitFor();
 
+  // With every detail sheet blocked, scroll across the film on the single
+  // full-size keyframe strip. The phone must still see different frames.
+  await page.route("**/kavach/film/*-*.webp", (route) => route.abort());
+  await page.goto(url);
+  await cue.waitFor();
+  await scrollRide(0.15);
+  await picture.waitFor({ state: "visible" });
+  const start = await picture.evaluate((canvas) => canvas.toDataURL());
+  await scrollRide(0.48);
+  await page.waitForFunction(
+    (first) =>
+      document.querySelector(".ride-film canvas").toDataURL() !== first,
+    start,
+  );
+  await checkFilmSize();
+  await page.unroute("**/kavach/film/*-*.webp");
+
   // Compact frames remain a recovery path if a full sheet fails.
+  await page.route("**/kavach/film/keyframes.avif", (route) => route.abort());
   await page.route("**/kavach/film/wide-*.webp", (route) => route.abort());
   await page.goto(url);
   await cue.waitFor();
@@ -157,6 +175,7 @@ try {
   await picture.waitFor({ state: "visible" });
   assert(await page.evaluate(() => window.rideSizes.includes("640x360")));
   await page.unroute("**/kavach/film/wide-*.webp");
+  await page.unroute("**/kavach/film/keyframes.avif");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(url);
