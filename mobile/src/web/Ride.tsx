@@ -75,11 +75,12 @@ export function Ride() {
     let target = 0;
     let smoothed = 0;
     let direction = 1;
-    let lastTime = 0;
+    let lastTime: number | undefined;
     let lastProgress = -1;
     let startPosition = 47;
     let endPosition = 47;
     let sectionTop = 0;
+    let sectionEnd = 0;
     let phoneShown = false;
     let cueShown = true;
     let hasTapped = false;
@@ -131,6 +132,7 @@ export function Ride() {
       ];
       visibleTravel = Math.max(1, root.offsetHeight - scene.offsetHeight);
       sectionTop = root.getBoundingClientRect().top + scrollY;
+      sectionEnd = sectionTop + root.offsetHeight;
       lastProgress = -1;
       measure();
     }
@@ -143,21 +145,23 @@ export function Ride() {
       if (!scene || !surface) return;
       raf = 0;
       if (motionPreference.matches) return;
-      const elapsed = lastTime ? Math.min(48, time - lastTime) : 16;
+      const elapsed =
+        lastTime === undefined ? 1000 / 60 : Math.min(32, time - lastTime);
       lastTime = time;
       const delta = target - smoothed;
-      smoothed +=
-        Math.abs(delta) < 0.0008
-          ? delta
-          : delta * (1 - Math.exp(-elapsed / 38));
+      // Keep large wheel steps from jumping across the film in a single paint.
+      const step = Math.min(
+        Math.abs(delta) * -Math.expm1(-elapsed / 62),
+        elapsed * 0.0026,
+      );
+      smoothed += Math.abs(delta) < 0.0008 ? delta : Math.sign(delta) * step;
       const progress = timelineAt(smoothed);
-      if (target < 1)
-        frames?.paint(
-          frameAt(progress),
-          direction,
-          frameAt(timelineAt(target)),
-        );
+      if (scrollY < sectionEnd && progress < 0.751)
+        frames?.paint(frameAt(progress), Math.sign(delta) || direction);
+      if (smoothed !== target) schedule();
+      else lastTime = undefined;
       if (progress === lastProgress) return;
+      const previousProgress = lastProgress;
       lastProgress = progress;
       const hintOpacity = 1 - phase(smoothed, 0.025, 0.105);
       scene.style.setProperty("--cue-opacity", hintOpacity.toFixed(3));
@@ -179,7 +183,11 @@ export function Ride() {
       scene.style.setProperty("--black", black.toFixed(3));
       scene.style.setProperty("--reveal", reveal.toFixed(3));
       scene.style.setProperty("--screen-reveal", screenReveal.toFixed(3));
-      if (device && from.length === 4) {
+      if (
+        device &&
+        (previousProgress < 0 ||
+          handoff !== phase(previousProgress, 0.649, 0.804))
+      ) {
         const corners = from.map<Corner>(([x, y], i) => [
           x + (to[i][0] - x) * handoff,
           y + (to[i][1] - y) * handoff,
@@ -200,14 +208,15 @@ export function Ride() {
         hasTapped = tapped;
         setGestureComplete(tapped);
       }
-      if (smoothed !== target) schedule();
     }
 
     function measure() {
       if (motionPreference.matches) return;
-      const next = clamp((scrollY - sectionTop) / visibleTravel);
+      const position = scrollY;
+      const next = clamp((position - sectionTop) / visibleTravel);
       if (next !== target) direction = Math.sign(next - target);
       target = next;
+      if (position >= sectionEnd) smoothed = next;
       schedule();
     }
 

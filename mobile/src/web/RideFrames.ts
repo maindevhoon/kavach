@@ -4,35 +4,41 @@ export const lastRideFrame = 169;
 
 const framesPerSheet = 12;
 const detailColumns = 4;
-const previewStep = 4;
+const previewStep = 2;
+const previewsPerSheet = 44;
 const previewColumns = 8;
-const previewWidth = 432;
-const previewHeight = 243;
+const previewWidth = 384;
+const previewHeight = 216;
 
 export function createRideFrames(
   canvas: HTMLCanvasElement,
   onReady: () => void,
   compact: boolean,
 ) {
+  const width = compact ? 640 : 960;
+  const height = compact ? 360 : 540;
+  canvas.width = width;
+  canvas.height = height;
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) return;
 
-  const width = compact ? 640 : 960;
-  const height = compact ? 360 : 540;
   const variant = compact ? "compact" : "wide";
   const sheets = new Map<number, HTMLImageElement>();
   const pending = new Set<number>();
   const failed = new Set<number>();
-  let preview: HTMLImageElement | undefined;
+  const previews: HTMLImageElement[] = [];
   let end: HTMLImageElement | undefined;
   let started = false;
   let active = true;
   let drawnImage: HTMLImageElement | undefined;
   let drawnCell = -1;
 
-  function load(name: string) {
+  function load(
+    name: string,
+    priority: HTMLImageElement["fetchPriority"] = "low",
+  ) {
     const image = new Image();
-    image.fetchPriority = name === "preview" ? "high" : "low";
+    image.fetchPriority = priority;
     image.src = `${assetPath}${name}.webp`;
     return image.decode().then(() => image);
   }
@@ -88,18 +94,20 @@ export function createRideFrames(
   }
 
   return {
-    paint(index: number, direction: number, targetIndex: number) {
+    paint(index: number, direction: number) {
       if (!started) {
         started = true;
-        // Keep a lightweight timeline ready for fast scrolling and cold loads.
-        void load("preview")
-          .then((image) => {
-            if (active) preview = image;
-          })
-          .catch(() => {})
-          .finally(() => {
-            if (active) onReady();
-          });
+        // Prioritize the first half so the opening can advance on a cold load.
+        for (const part of [0, 1]) {
+          void load(`preview-dense-${part}`, part === 0 ? "high" : "auto")
+            .then((image) => {
+              if (active) {
+                previews[part] = image;
+                onReady();
+              }
+            })
+            .catch(() => {});
+        }
         void load("phone")
           .then((image) => {
             if (active) {
@@ -111,14 +119,12 @@ export function createRideFrames(
       }
 
       const sheet = Math.floor(index / framesPerSheet);
-      const targetSheet = Math.floor(targetIndex / framesPerSheet);
       if (index < lastRideFrame) {
         prepare(sheet);
-        prepare(targetSheet === sheet ? sheet + direction : targetSheet);
+        prepare(sheet + direction);
       }
       for (const key of sheets.keys()) {
-        if (Math.abs(key - sheet) > 1 && key !== targetSheet)
-          sheets.delete(key);
+        if (Math.abs(key - sheet) > 1) sheets.delete(key);
       }
 
       const detail = sheets.get(sheet);
@@ -129,19 +135,21 @@ export function createRideFrames(
         draw(end, 0, 1, end.width, end.height);
       } else if (detail && index < lastRideFrame) {
         draw(detail, index % framesPerSheet, detailColumns, width, height);
-      } else if (preview) {
-        draw(
-          preview,
-          Math.round(index / previewStep),
-          previewColumns,
-          previewWidth,
-          previewHeight,
-        );
+      } else {
+        const previewFrame = Math.round(index / previewStep);
+        const part = Math.floor(previewFrame / previewsPerSheet);
+        const source = previews[part] ?? previews[0];
+        const cell = previews[part]
+          ? previewFrame % previewsPerSheet
+          : previewsPerSheet - 1;
+        if (source)
+          draw(source, cell, previewColumns, previewWidth, previewHeight);
       }
     },
     dispose() {
       active = false;
       sheets.clear();
+      previews.length = 0;
     },
   };
 }

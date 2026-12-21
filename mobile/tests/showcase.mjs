@@ -96,6 +96,9 @@ try {
       document.querySelector(".ride-film canvas").toDataURL() !== previousFrame,
     before,
   );
+  await scrollRide(0);
+  await picture.waitFor({ state: "hidden" });
+  await cue.waitFor();
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(url);
