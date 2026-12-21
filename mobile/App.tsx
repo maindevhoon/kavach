@@ -20,26 +20,24 @@ import {
   Manrope_700Bold,
   Manrope_800ExtraBold,
 } from "@expo-google-fonts/manrope";
-import {
-  ArrowRight,
-  ShieldCheck,
-  Check,
-  Crosshair,
-  Route,
-  ChevronDown,
-  Play,
-  Pause,
-  PhoneCall,
-  Car,
-  Navigation,
-  MapPin,
-  Radio,
-  CircleCheck,
-  WifiOff,
-  LockKeyhole,
-  X,
-} from "lucide-react-native";
-import { Modes, Pulse, Civic } from "./src/Views";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
+import Check from "lucide-react-native/icons/check";
+import Crosshair from "lucide-react-native/icons/crosshair";
+import Route from "lucide-react-native/icons/route";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import Play from "lucide-react-native/icons/play";
+import Pause from "lucide-react-native/icons/pause";
+import PhoneCall from "lucide-react-native/icons/phone-call";
+import Car from "lucide-react-native/icons/car";
+import Navigation from "lucide-react-native/icons/navigation";
+import MapPin from "lucide-react-native/icons/map-pin";
+import Radio from "lucide-react-native/icons/radio";
+import CircleCheck from "lucide-react-native/icons/circle-check";
+import WifiOff from "lucide-react-native/icons/wifi-off";
+import LockKeyhole from "lucide-react-native/icons/lock-keyhole";
+import X from "lucide-react-native/icons/x";
+import { Modes, MotionTime, Pulse, Civic } from "./src/Views";
 import { motions } from "./src/motion";
 import { backend, cloud, signIn } from "./src/api";
 import { Linking, TextInput } from "react-native";
@@ -218,6 +216,7 @@ function Home() {
           {t.active ? (
             <GharTrip
               point={t.fix.point}
+              nextPoint={t.nextPoint}
               radius={radius}
               changeRadius={changeRadius}
               trafficKm={trafficKm}
@@ -305,14 +304,16 @@ function Home() {
                 {t.motion ? (
                   <Pulse
                     samples={t.samples}
-                    index={t.step}
-                    running={
-                      t.active && !t.paused && !t.finished && !t.incident
-                    }
+                    clock={t.clock}
+                    running={t.playing}
                   />
                 ) : (
                   <>
-                    <City point={t.fix.point} zoom={zoom} />
+                    <City
+                      point={t.fix.point}
+                      nextPoint={t.nextPoint}
+                      zoom={zoom}
+                    />
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={
@@ -389,7 +390,7 @@ function Home() {
                   </View>
                   {t.active ? (
                     <Text style={s.tag}>
-                      {t.motion ? t.step / 10 : t.fix.at}s
+                      {t.motion ? <MotionTime clock={t.clock} /> : t.fix.at}s
                     </Text>
                   ) : (
                     <ChevronDown size={19} color={muted} />

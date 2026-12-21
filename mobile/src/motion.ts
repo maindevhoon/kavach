@@ -59,3 +59,27 @@ export function motionDetector() {
     return "Checking stillness";
   };
 }
+
+export const MOTION_STEP_MS = 90;
+
+// Only the graph and elapsed-time labels subscribe to individual samples.
+export function createMotionClock() {
+  let index = 0;
+  const listeners = new Set<() => void>();
+  return {
+    read: () => index,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    seek(next: number) {
+      if (next === index) return;
+      index = next;
+      listeners.forEach((notify) => notify());
+    },
+  };
+}
+
+export type MotionClock = ReturnType<typeof createMotionClock>;

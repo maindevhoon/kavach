@@ -62,12 +62,44 @@ try {
 
   await page.getByRole("link", { name: "Try a replay", exact: true }).click();
   const demo = page.locator("#demos");
+  async function checkPlayback(selector, property) {
+    const target = demo.locator(selector);
+    const changes = await target.evaluate(
+      (element, key) =>
+        new Promise((resolve) => {
+          const positions = new Set();
+          const start = performance.now();
+          function frame(now) {
+            positions.add(getComputedStyle(element)[key]);
+            if (now - start < 1000) requestAnimationFrame(frame);
+            else resolve(positions.size);
+          }
+          requestAnimationFrame(frame);
+        }),
+      property,
+    );
+    console.log(selector, changes, "positions in one second");
+    assert(changes > 12, "Expected smooth interpolation between readings");
+    await demo.getByRole("button", { name: "Pause", exact: true }).click();
+    await demo.getByText("Replay paused").waitFor();
+    const frozen = await target.evaluate(async (element, key) => {
+      const before = getComputedStyle(element)[key];
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      return before === getComputedStyle(element)[key];
+    }, property);
+    assert(frozen, "Pause should hold the current position");
+    await demo.getByRole("button", { name: "Resume", exact: true }).click();
+  }
   await demo.getByRole("button", { name: "Start replay" }).click();
+  await checkPlayback('[data-testid="replay-marker"]', "transform");
   await demo.getByRole("button", { name: "I’m safe", exact: true }).click();
   await demo.getByText("Check-in acknowledged. Alert cancelled.").waitFor();
 
   await demo.getByRole("button", { name: /Possible fall/ }).click();
   await demo.getByRole("button", { name: "Start replay" }).click();
+  await checkPlayback(".motion-bars .recorded", "clipPath");
   await demo.getByRole("button", { name: "I’m safe", exact: true }).waitFor();
 
   await demo.getByRole("button", { name: /Check-in I’m safe/ }).click();

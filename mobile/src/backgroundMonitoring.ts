@@ -57,9 +57,19 @@ export function useBackgroundMonitoring() {
     try {
       const next = await nativeMonitoring.status();
       if (id === polling.current.readId) {
-        setSnapshot(next);
+        // Idle polls carry no live readings. Keep the existing snapshot
+        // when the service is still idle, including during replay.
+        setSnapshot((previous) =>
+          previous &&
+          !previous.active &&
+          !next.active &&
+          previous.state === next.state &&
+          previous.mode === next.mode
+            ? previous
+            : next,
+        );
         setStatusUnavailable(false);
-        setObservedAt(Date.now());
+        if (next.checkInAt) setObservedAt(Date.now());
       }
     } catch {
       if (id === polling.current.readId) setStatusUnavailable(true);

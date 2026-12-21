@@ -252,9 +252,10 @@ p { line-height: 1.65; }
 .pending-message { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
 .motion-field, .demo-check-visual { align-self: center; padding: clamp(20px, 5vw, 70px); }
 .motion-value strong, .demo-check-visual strong { font: 900 clamp(3.5rem, 8vw, 6.8rem)/1 Archivo, Arial, sans-serif; letter-spacing: -.06em; }
-.motion-bars { height: 112px; display: flex; align-items: end; gap: 3px; margin: 12px 0 9px; border-bottom: 1px solid var(--line); }
+.motion-bars { height: 112px; position: relative; contain: paint; margin: 12px 0 9px; border-bottom: 1px solid var(--line); }
+.motion-bars > div { position: absolute; inset: 0; display: flex; align-items: end; gap: 3px; }
 .motion-bars span { flex: 1; background: #dbc3ac; }
-.motion-bars .recorded { background: var(--accent); }
+.motion-bars .recorded span { background: var(--accent); }
 .countdown-track { height: 4px; background: #cbaf96; margin-top: 14px; }
 .countdown-track span { display: block; height: 100%; background: var(--accent); }
 .team { background: var(--blush); }

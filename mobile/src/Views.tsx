@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   View,
   Text,
@@ -8,9 +8,11 @@ import {
   StyleSheet,
 } from "react-native";
 import { Accelerometer } from "expo-sensors";
-import { Activity, Building2, Route } from "lucide-react-native";
-import Svg, { Circle, Polyline } from "react-native-svg";
-import { Sample } from "./motion";
+import Activity from "lucide-react-native/icons/activity";
+import Building2 from "lucide-react-native/icons/building-2";
+import Route from "lucide-react-native/icons/route";
+import { MotionGraph } from "./MotionGraph";
+import { Sample, MotionClock } from "./motion";
 import { districts } from "./civic";
 export type Mode = "SafeRoute" | "Sahara" | "Civic";
 export function Modes({
@@ -61,13 +63,18 @@ export function Modes({
     </View>
   );
 }
+export function MotionTime({clock}: {clock: MotionClock}) {
+  const index = useSyncExternalStore(clock.subscribe, clock.read);
+  return (index / 10).toFixed(1);
+}
+
 export function Pulse({
   samples,
-  index,
+  clock,
   running,
 }: {
   samples: Sample[];
-  index: number;
+  clock: MotionClock;
   running: boolean;
 }) {
   const [signal, set] = useState("Sensor idle");
@@ -96,9 +103,9 @@ export function Pulse({
       sub?.remove();
     };
   }, [running]);
-  const points = samples.map(
-    ({ x, y, z }, i) => i * 2 + "," + (65 - Math.hypot(x, y, z) * 17),
-  );
+  const heights = useMemo(() => samples.map(
+    ({ x, y, z }) => 65 - Math.hypot(x, y, z) * 17,
+  ), [samples]);
   return (
     <View
       style={{
@@ -116,28 +123,9 @@ export function Pulse({
           fontSize: 12,
         }}
       >
-        MOTION REPLAY / {(index / 10).toFixed(1)} s
+        MOTION REPLAY / <MotionTime clock={clock} /> s
       </Text>
-      <Svg width="90%" height={Platform.OS === "web" ? 150 : "48%"} viewBox="-6 0 292 72">
-        <Polyline
-          points={points.join(" ")}
-          fill="none"
-          stroke="#62588e"
-          strokeWidth={2}
-        />
-        <Polyline
-          points={points.slice(0, index + 1).join(" ")}
-          fill="none"
-          stroke="#78ebca"
-          strokeWidth={3}
-        />
-        <Circle
-          cx={index * 2}
-          cy={Number(points[index].split(",")[1])}
-          r={4}
-          fill="white"
-        />
-      </Svg>
+      <MotionGraph heights={heights} clock={clock} running={running} />
       <Text style={{ color: "white", fontSize: 13 }}>
         {Platform.OS !== "android"
           ? "Synthetic samples only"

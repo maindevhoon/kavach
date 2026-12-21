@@ -9,20 +9,18 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import {
-  CarFront,
-  Check,
-  ChevronRight,
-  House,
-  MapPin,
-  Menu,
-  Play,
-  Route,
-  Shield,
-  ShieldCheck,
-  Square,
-  UsersRound,
-} from "lucide-react-native";
+import CarFront from "lucide-react-native/icons/car-front";
+import Check from "lucide-react-native/icons/check";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import House from "lucide-react-native/icons/house";
+import MapPin from "lucide-react-native/icons/map-pin";
+import Menu from "lucide-react-native/icons/menu";
+import Play from "lucide-react-native/icons/play";
+import Route from "lucide-react-native/icons/route";
+import Shield from "lucide-react-native/icons/shield";
+import ShieldCheck from "lucide-react-native/icons/shield-check";
+import Square from "lucide-react-native/icons/square";
+import UsersRound from "lucide-react-native/icons/users-round";
 import Svg, { Circle } from "react-native-svg";
 import { City } from "./City";
 import type { Point } from "./route";
@@ -216,6 +214,7 @@ export function GharHome({
 
 export function GharTrip({
   point,
+  nextPoint,
   radius,
   changeRadius,
   trafficKm,
@@ -227,6 +226,7 @@ export function GharTrip({
   error,
 }: {
   point: Point;
+  nextPoint?: Point;
   radius: Radius;
   changeRadius: (radius: Radius) => void;
   trafficKm: number | null;
@@ -250,6 +250,7 @@ export function GharTrip({
       <View style={[s.map, { minHeight: Math.min(410, height * 0.49) }]}>
         <City
           point={point}
+          nextPoint={nextPoint}
           zoom={1}
           appearance="ghar"
           radius={radius}

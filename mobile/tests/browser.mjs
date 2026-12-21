@@ -6,6 +6,23 @@ try {
   p.setDefaultTimeout(45000);
   const click = (t) => p.getByText(t, { exact: true }).last().click();
   const wait = (t) => p.getByText(t, { exact: true }).last().waitFor();
+  const checkMovement = async (id) => {
+    const positions = await p.getByTestId(id).evaluate(
+      (marker) =>
+        new Promise((resolve) => {
+          const start = performance.now();
+          const seen = new Set();
+          function sample(now) {
+            seen.add(marker.getBoundingClientRect().x.toFixed(2));
+            if (now - start < 1500) requestAnimationFrame(sample);
+            else resolve(seen.size);
+          }
+          requestAnimationFrame(sample);
+        }),
+    );
+    console.log(id, positions, "positions in 1.5s");
+    assert(positions > 20, id + " should move between replay samples");
+  };
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.goto("http://localhost:8082");
@@ -16,6 +33,14 @@ try {
     [390, 844],
   ]) {
     await p.setViewportSize({ width, height });
+    // The title exists in both layouts. Let the resize commit before
+    // measuring buttons that remount when the desktop breakpoint changes.
+    await p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }),
+    );
     await p.getByText("Heading home").waitFor();
     const button = await start.boundingBox();
     const tabs = await p.getByRole("button", { name: "Sahara" }).boundingBox();
@@ -35,6 +60,23 @@ try {
   await wait("Alert not armed. Check the connection and try starting again.");
   await p.context().setOffline(false);
   await click("Start motion check");
+  await checkMovement("motion-cursor");
+  await click("Pause");
+  await wait("Resume");
+  const cursor = p.getByTestId("motion-cursor");
+  const pausedX = await cursor.evaluate(
+    (node) => node.getBoundingClientRect().x,
+  );
+  await p.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((animation) => animation.playState !== "running"),
+  );
+  assert.equal(
+    await cursor.evaluate((node) => node.getBoundingClientRect().x),
+    pausedX,
+  );
+  await click("Resume");
   await wait("Are you okay?");
   await p.context().setOffline(true);
   await click("I'm safe");
@@ -58,6 +100,8 @@ try {
   await click("Unexpected detour");
   await click("Start trip");
   await click("Allow for this trip");
+  // A jumping marker only changes position once per 850 ms fix.
+  await checkMovement("replay-marker");
   await wait("Are you okay?");
   await click("Get help");
   await wait("Alert simulated");

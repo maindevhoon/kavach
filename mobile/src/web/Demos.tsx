@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { animateTrack, elapsed, type Playback } from "./playback";
 import { City } from "../City";
 import { motionDetector, motionReplay } from "../motion";
 import {
@@ -10,6 +18,7 @@ import {
   type Scenario,
 } from "../route";
 
+const motionStepMs = 40;
 const demos = [
   {
     title: "Route detour",
@@ -69,6 +78,47 @@ export function Demos() {
   );
 }
 
+const MotionBars = memo(function MotionBars({
+  readings,
+  track,
+}: {
+  readings: Reading[];
+  track: Playback;
+}) {
+  const reveal = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Keep the future samples visible beyond the check-in point.
+    const end = track.duration / motionStepMs / (readings.length - 1);
+    return animateTrack(
+      reveal.current!,
+      [
+        { clipPath: "inset(0 100% 0 0)" },
+        { clipPath: `inset(0 ${(1 - end) * 100}% 0 0)` },
+      ],
+      track,
+    );
+  }, [readings, track]);
+  // Preserve narrow peaks (the impact falls between every third sample).
+  const bars = useMemo(() => {
+    const result = [];
+    for (let i = 0; i < readings.length; i += 3) {
+      const peak = Math.max(
+        ...readings.slice(i, i + 3).map((item) => item.magnitude ?? 1),
+      );
+      result.push(<span key={i} style={{ height: peak * 24 + "%" }} />);
+    }
+    return result;
+  }, [readings]);
+  return (
+    <div className="motion-bars" aria-hidden="true">
+      <div>{bars}</div>
+      <div className="recorded" ref={reveal}>
+        {bars}
+      </div>
+    </div>
+  );
+});
+
 function Replay({ selected }: { selected: number }) {
   const [scenario, setScenario] = useState<Scenario>("Detour");
   const [radius, setRadius] = useState<Radius>(2);
@@ -96,7 +146,34 @@ function Replay({ selected }: { selected: number }) {
     }));
   }, [isMotion, scenario]);
 
+  const stepMs = isMotion ? motionStepMs : 185;
+  const checkIn = readings.findIndex((item) => item.status === "Check in");
+  const last = checkIn < 0 ? readings.length - 1 : checkIn;
+  const path = useMemo(
+    () =>
+      readings
+        .slice(0, last + 1)
+        .flatMap((item) => (item.point ? [item.point] : [])),
+    [last, readings],
+  );
+  const duration = last * stepMs;
+  const [timing, setTiming] = useState<{
+    offset: number;
+    started: number | null;
+  }>({ offset: 0, started: null });
+  const track = useMemo(() => ({ ...timing, duration }), [timing, duration]);
+  function play() {
+    setTiming({ offset: track.offset, started: performance.now() });
+    setState("playing");
+  }
+  function pause() {
+    const offset = elapsed(track);
+    setTiming({ offset, started: null });
+    setPosition(Math.floor(offset / stepMs));
+    setState("paused");
+  }
   function reset() {
+    setTiming({ offset: 0, started: null });
     setPosition(0);
     setSeconds(30);
     setState("ready");
@@ -109,17 +186,21 @@ function Replay({ selected }: { selected: number }) {
 
   useEffect(() => {
     if (state !== "playing") return;
-    const timeout = setTimeout(
-      () => {
-        const next = Math.min(position + 1, readings.length - 1);
-        setPosition(next);
-        if (readings[next].status === "Check in") beginCheckIn();
-        else if (next === readings.length - 1) setState("complete");
-      },
-      isMotion ? 40 : 185,
-    );
+    let timeout: ReturnType<typeof setTimeout>;
+    function update() {
+      const time = elapsed(track);
+      const index = Math.floor(time / stepMs);
+      setPosition(index);
+      if (index >= last) {
+        if (checkIn >= 0) beginCheckIn();
+        else setState("complete");
+        return;
+      }
+      timeout = setTimeout(update, Math.ceil((index + 1) * stepMs - time));
+    }
+    timeout = setTimeout(update, 0);
     return () => clearTimeout(timeout);
-  }, [isMotion, position, readings, state]);
+  }, [checkIn, last, state, stepMs, track]);
 
   useEffect(() => {
     if (state !== "pending") return;
@@ -155,7 +236,9 @@ function Replay({ selected }: { selected: number }) {
         {isRoute && (
           <div className="demo-map">
             <City
-              point={point}
+              point={path[0]}
+              track={track}
+              path={path}
               zoom={1}
               appearance="ghar"
               radius={radius}
@@ -187,17 +270,7 @@ function Replay({ selected }: { selected: number }) {
               <strong>{reading.magnitude?.toFixed(2)}</strong>
               <span className="meta"> g</span>
             </div>
-            <div className="motion-bars" aria-hidden="true">
-              {readings
-                .filter((_, index) => index % 3 === 0)
-                .map((item, index) => (
-                  <span
-                    key={item.at}
-                    className={index * 3 <= position ? "recorded" : ""}
-                    style={{ height: (item.magnitude ?? 1) * 24 + "%" }}
-                  />
-                ))}
-            </div>
+            <MotionBars readings={readings} track={track} />
             <p className="meta">
               Acceleration · {reading.at.toFixed(1)} seconds
             </p>
@@ -285,9 +358,7 @@ function Replay({ selected }: { selected: number }) {
             <button
               type="button"
               className="button primary"
-              onClick={() =>
-                hasReadings ? setState("playing") : beginCheckIn()
-              }
+              onClick={() => (hasReadings ? play() : beginCheckIn())}
             >
               {hasReadings ? "Start replay" : "Start check-in"}
             </button>
@@ -296,9 +367,7 @@ function Replay({ selected }: { selected: number }) {
             <button
               type="button"
               className="button primary"
-              onClick={() =>
-                setState(state === "paused" ? "playing" : "paused")
-              }
+              onClick={() => (state === "paused" ? play() : pause())}
             >
               {state === "paused" ? "Resume" : "Pause"}
             </button>

@@ -1,8 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { api, Incident, recipient, backend, cloud } from "./api";
-import { detector, replay, Scenario } from "./route";
-import { Motion, motionReplay, motionDetector } from "./motion";
+import { detector, replay, ROUTE_STEP_MS, Scenario } from "./route";
+import {
+  createMotionClock,
+  MOTION_STEP_MS,
+  Motion,
+  motionReplay,
+  motionDetector,
+} from "./motion";
 import { Mode } from "./Views";
 import { useAudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
@@ -32,7 +38,12 @@ export function useTrip() {
   const [paused, pause] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  const [step, move] = useState(0);
+  const [clock] = useState(createMotionClock);
+  const [step, setStep] = useState(0);
+  function resetReplay() {
+    clock.seek(0);
+    setStep(0);
+  }
   const [status, show] = useState("On route");
   const [incident, setIncident] = useState<Incident>();
   const [seconds, count] = useState(30);
@@ -46,7 +57,7 @@ export function useTrip() {
   function select(m: Mode) {
     if (session || busy) return;
     allow(false);
-    move(0);
+    resetReplay();
     warn("");
     setMode(m);
   }
@@ -108,7 +119,7 @@ export function useTrip() {
       interrupted.current = false;
       show(motion ? "Monitoring motion" : "On route");
       pause(false);
-      move(0);
+      resetReplay();
     }, "Alert not armed. Check the connection and try starting again.");
   }
   function stop() {
@@ -122,7 +133,7 @@ export function useTrip() {
       setSession("");
       setRetry(false);
       allow(false);
-      move(0);
+      resetReplay();
       pause(false);
       if (result.state && result.state !== "CANCELLED" && pending)
         setIncident((old) => old && { ...old, state: result.state! });
@@ -172,30 +183,38 @@ export function useTrip() {
     });
     return () => sub.remove();
   }, []);
-  useEffect(() => {
-    if (!active || finished || busy || incident || paused) return;
-    const timer = setTimeout(
-      () => {
-        const fix = fixes[step + 1];
-        move(step + 1);
-        const next = motion
-          ? sensor.current(samples[step + 1])
-          : engine.current.read(fix, scenario);
-        show(next);
-        if (next === "Check in")
-          void perform(async () =>
-            update(
-              await api.create(session, {
-                ...request(),
-                kind: motion ? "POSSIBLE_FALL" : "DETOUR",
-              }),
-            ),
-          );
-      },
-      motion ? 90 : 850,
-    );
-    return () => clearTimeout(timer);
+  const playing = active && !finished && !busy && !incident && !paused;
+  const advance = useEffectEvent(() => {
+    if (!playing || lock.current) return;
+    const index = (motion ? clock.read() : step) + 1;
+    if (motion && index >= samples.length) return;
+    if (motion) clock.seek(index);
+    if (!motion || index === samples.length - 1) setStep(index);
+    const next = motion
+      ? sensor.current(samples[index])
+      : engine.current.read(fixes[index], scenario);
+    show(next);
+    if (next === "Check in")
+      void perform(async () =>
+        update(
+          await api.create(session, {
+            ...request(),
+            kind: motion ? "POSSIBLE_FALL" : "DETOUR",
+          }),
+        ),
+      );
   });
+  // Only playback changes should restart the clock. Opening a menu or
+  // receiving an Android service status update must not postpone a fix.
+  useEffect(() => {
+    if (!playing) return;
+    if (motion) {
+      const timer = setInterval(() => advance(), MOTION_STEP_MS);
+      return () => clearInterval(timer);
+    }
+    const timer = setTimeout(() => advance(), ROUTE_STEP_MS);
+    return () => clearTimeout(timer);
+  }, [playing, motion, step]);
   useEffect(() => {
     if (!incidentId || (!pending && incident?.state !== "SENDING")) return;
     let alive = true;
@@ -238,7 +257,8 @@ export function useTrip() {
     sample,
     setSample,
     samples,
-    step,
+    clock,
+    playing,
     retry,
     interrupted,
     scenario,
@@ -260,6 +280,7 @@ export function useTrip() {
     seconds,
     error,
     finished,
+    nextPoint: playing && !motion ? fixes[step + 1]?.point : undefined,
     fix: fixes[motion ? 0 : step],
     dismiss: () => setIncident(undefined),
   };

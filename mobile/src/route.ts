@@ -1,4 +1,5 @@
 // Local synthetic coordinates in 10 metre units. No device permissions required.
+export const ROUTE_STEP_MS = 850;
 export type Point = [number, number];
 export const route: Point[] = [
   [76, 210],
