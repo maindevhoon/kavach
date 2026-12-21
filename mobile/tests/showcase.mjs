@@ -12,10 +12,18 @@ try {
   // to the same dimensions as the full-resolution poster.
   await page.addInitScript(() => {
     window.rideSizes = [];
+    window.videoTimes = [];
     const draw = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function (...args) {
-      if (this.canvas.closest(".ride-film"))
-        window.rideSizes.push(args[3] + "x" + args[4]);
+      if (this.canvas.closest(".ride-film")) {
+        const source = args[0];
+        if (source instanceof HTMLVideoElement) {
+          window.videoTimes.push(source.currentTime);
+          window.rideSizes.push(source.videoWidth + "x" + source.videoHeight);
+        } else {
+          window.rideSizes.push(args[3] + "x" + args[4]);
+        }
+      }
       return draw.apply(this, args);
     };
   });
@@ -54,6 +62,38 @@ try {
     }, progress);
   }
 
+  // Individual decoded frames must be reachable in both directions.
+  // The sparse fallback strip cannot satisfy this test.
+  await page.waitForFunction(() => window.videoTimes.length > 0);
+  await page.evaluate(() => {
+    window.videoTimes = [];
+  });
+  for (const destination of [0.55, 0.15]) {
+    await page.evaluate(
+      (target) =>
+        new Promise((resolve) => {
+          const distance =
+            document.querySelector(".ride").offsetHeight - innerHeight;
+          const from = scrollY;
+          const started = performance.now();
+          function frame(now) {
+            const fraction = Math.min(1, (now - started) / 1300);
+            window.scrollTo({
+              top: from + fraction * (target * distance - from),
+              behavior: "instant",
+            });
+            if (fraction < 1) requestAnimationFrame(frame);
+            else resolve();
+          }
+          requestAnimationFrame(frame);
+        }),
+      destination,
+    );
+    const times = await page.evaluate(() => window.videoTimes.splice(0));
+    console.log("Decoded video positions", new Set(times).size);
+    assert(new Set(times).size > 15);
+    assert.equal(times.at(-1) > times[0], destination === 0.55);
+  }
   await scrollRide(0.86);
   await page
     .locator(".ride-phone")
@@ -149,6 +189,7 @@ try {
   await picture.waitFor({ state: "hidden" });
   await cue.waitFor();
 
+  await page.route("**/kavach/film/*.mp4", (route) => route.abort());
   // With every detail sheet blocked, scroll across the film on the single
   // full-size keyframe strip. The phone must still see different frames.
   await page.route("**/kavach/film/*-*.webp", (route) => route.abort());
@@ -166,15 +207,14 @@ try {
   await checkFilmSize();
   await page.unroute("**/kavach/film/*-*.webp");
 
-  // Compact frames remain a recovery path if a full sheet fails.
+  // Recover with full-size sheets if both the video and strip fail.
   await page.route("**/kavach/film/keyframes.avif", (route) => route.abort());
-  await page.route("**/kavach/film/wide-*.webp", (route) => route.abort());
   await page.goto(url);
   await cue.waitFor();
   await scrollRide(0.1);
   await picture.waitFor({ state: "visible" });
-  assert(await page.evaluate(() => window.rideSizes.includes("640x360")));
-  await page.unroute("**/kavach/film/wide-*.webp");
+  await checkFilmSize();
+  await page.unroute("**/kavach/film/*.mp4");
   await page.unroute("**/kavach/film/keyframes.avif");
 
   await page.emulateMedia({ reducedMotion: "reduce" });

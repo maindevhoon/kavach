@@ -13,13 +13,13 @@
       "headers": { "cache-control": "public, max-age=86400" }
     }
   ],
-  "mimeTypes": { ".webp": "image/webp", ".avif": "image/avif" },
+  "mimeTypes": { ".webp": "image/webp", ".avif": "image/avif", ".mp4": "video/mp4" },
   "navigationFallback": {
     "rewrite": "/index.html",
     "exclude": [
       "/_expo/*",
       "/assets/*",
-      "/*.{js,css,json,png,jpg,jpeg,webp,avif,svg,ico,ttf,woff,woff2,apk}"
+      "/*.{js,css,json,png,jpg,jpeg,webp,avif,mp4,svg,ico,ttf,woff,woff2,apk}"
     ]
   }
 }

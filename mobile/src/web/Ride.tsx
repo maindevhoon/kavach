@@ -74,7 +74,6 @@ export function Ride() {
     let raf = 0;
     let target = 0;
     let smoothed = 0;
-    let direction = 1;
     let lastTime: number | undefined;
     let lastProgress = -1;
     let startPosition = 47;
@@ -158,7 +157,7 @@ export function Ride() {
       const progress = timelineAt(smoothed);
       if (scrollY < sectionEnd && progress < 0.751) {
         frames ??= createRideFrames(surface, schedule);
-        frames?.paint(frameAt(progress), Math.sign(delta) || direction);
+        frames?.paint(frameAt(progress));
       }
       if (smoothed !== target) schedule();
       else lastTime = undefined;
@@ -216,7 +215,6 @@ export function Ride() {
       if (motionPreference.matches) return;
       const position = scrollY;
       const next = clamp((position - sectionTop) / visibleTravel);
-      if (next !== target) direction = Math.sign(next - target);
       target = next;
       if (position >= sectionEnd) smoothed = next;
       schedule();
