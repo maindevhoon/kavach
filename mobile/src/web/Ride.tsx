@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { createRideFrames, lastRideFrame, ridePoster } from "./RideFrames";
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const easeInOut = (value: number) => value * value * (3 - 2 * value);
@@ -11,9 +10,6 @@ const timelineAt = (scrollProgress: number) =>
   scrollProgress <= 0.7
     ? scrollProgress * (0.58 / 0.7)
     : 0.58 + (scrollProgress - 0.7) * (0.42 / 0.3);
-const frameAt = (progress: number) =>
-  Math.round(clamp(progress / 0.58) * lastRideFrame);
-
 type Corner = [number, number];
 
 // Project the flat device rectangle onto the four corners in the cab shot.
@@ -54,7 +50,9 @@ export function Ride() {
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const film = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const clip = useRef<HTMLVideoElement>(null);
+  const passenger = useRef<HTMLDivElement>(null);
+  const closeup = useRef<HTMLImageElement>(null);
   const phone = useRef<HTMLDivElement>(null);
   const [cueVisible, setCueVisible] = useState(true);
   const [phoneVisible, setPhoneVisible] = useState(false);
@@ -65,23 +63,39 @@ export function Ride() {
     const root = section.current;
     const scene = stage.current;
     const container = film.current;
-    const surface = canvas.current;
+    const video = clip.current;
+    const shot = passenger.current;
+    const still = closeup.current;
     const device = phone.current;
-    if (!root || !scene || !container || !surface || !device) return;
+    if (!root || !scene || !container || !video || !shot || !still || !device)
+      return;
 
     const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
-    let frames: ReturnType<typeof createRideFrames>;
+    // The decoder runs at normal speed. Scroll only controls the two shots
+    // and the phone transition, so it never waits on a seek or a download.
+    let playing = false;
+    function playback(inView: boolean) {
+      if (!video) return;
+      if (
+        !video.src &&
+        !motionPreference.matches &&
+        (inView || window.scrollY < window.innerHeight)
+      ) {
+        video.src = "/kavach/film/cab-v2.mp4";
+      }
+      const play = inView && !motionPreference.matches && !document.hidden;
+      if (play === playing) return;
+      playing = play;
+      if (play && !video.ended) void video.play().catch(() => {});
+      else video.pause();
+    }
     let active = true;
     let raf = 0;
     let target = 0;
-    let smoothed = 0;
-    let lastTime: number | undefined;
     let lastScrollProgress = -1;
     let lastProgress = -1;
-    let startPosition = 47;
     let endPosition = 47;
     let sectionTop = 0;
-    let sectionEnd = 0;
     let phoneShown = false;
     let cueShown = true;
     let hasTapped = false;
@@ -94,6 +108,7 @@ export function Ride() {
     function measureScene() {
       if (!scene || !root || !device || !container) return;
       if (motionPreference.matches) {
+        playback(false);
         device.style.removeProperty("transform");
         scene.style.removeProperty("--cue-opacity");
         scene.style.removeProperty("--title-zoom");
@@ -108,7 +123,6 @@ export function Ride() {
         return;
       }
       const filmStyle = getComputedStyle(container);
-      startPosition = parseFloat(filmStyle.getPropertyValue("--film-start"));
       endPosition = parseFloat(filmStyle.getPropertyValue("--film-end"));
       const width = scene.clientWidth;
       const height = container.clientHeight;
@@ -136,7 +150,6 @@ export function Ride() {
       ];
       visibleTravel = Math.max(1, root.offsetHeight - scene.offsetHeight);
       sectionTop = root.getBoundingClientRect().top + scrollY;
-      sectionEnd = sectionTop + root.offsetHeight;
       lastScrollProgress = -1;
       lastProgress = -1;
       measure();
@@ -146,54 +159,48 @@ export function Ride() {
       if (active && !raf) raf = requestAnimationFrame(render);
     }
 
-    function render(time: number) {
-      if (!scene || !surface) return;
+    function render() {
       raf = 0;
-      if (motionPreference.matches) return;
-      const elapsed =
-        lastTime === undefined ? 1000 / 60 : Math.min(32, time - lastTime);
-      lastTime = time;
-      const delta = target - smoothed;
-      // Keep large wheel steps from jumping across the film in a single paint.
-      const step = Math.min(
-        Math.abs(delta) * -Math.expm1(-elapsed / 62),
-        elapsed * 0.0026,
-      );
-      smoothed += Math.abs(delta) < 0.0008 ? delta : Math.sign(delta) * step;
+      if (!scene || !shot || !still || motionPreference.matches) return;
+      const scrollProgress = target;
+      if (scrollProgress === lastScrollProgress) return;
+      const previousScroll = lastScrollProgress;
+      lastScrollProgress = scrollProgress;
       const progress = timelineAt(
-        clamp((smoothed - filmStart) / (1 - filmStart)),
+        clamp((scrollProgress - filmStart) / (1 - filmStart)),
       );
-      if (scrollY < sectionEnd && progress < 0.751) {
-        frames ??= createRideFrames(surface, schedule);
-        frames?.paint(frameAt(progress));
+      playback(scrollProgress > 0.04 && progress < 0.46);
+      if (scrollProgress === 0 && video && video.currentTime > 0) {
+        video.currentTime = 0;
       }
-      if (smoothed !== target) schedule();
-      else lastTime = undefined;
-      if (smoothed === lastScrollProgress) return;
-      lastScrollProgress = smoothed;
       const previousProgress = lastProgress;
       lastProgress = progress;
-      const titleZoom = 2 ** (phase(smoothed, 0.01, 0.23) * 6.3);
-      scene.style.setProperty("--title-zoom", titleZoom.toFixed(3));
-      scene.style.setProperty(
-        "--title-ink",
-        (1 - phase(smoothed, 0.025, 0.12)).toFixed(3),
-      );
-      scene.style.setProperty(
-        "--title-matte",
-        (1 - phase(smoothed, 0.178, 0.23)).toFixed(3),
-      );
-      const hintOpacity = 1 - phase(smoothed, 0.025, 0.105);
-      scene.style.setProperty("--cue-opacity", hintOpacity.toFixed(3));
-      if (hintOpacity > 0 !== cueShown) {
-        cueShown = hintOpacity > 0;
-        setCueVisible(cueShown);
+      if (scrollProgress <= 0.23 || previousScroll <= 0.23) {
+        const titleZoom = 2 ** (phase(scrollProgress, 0.01, 0.23) * 4.2);
+        scene.style.setProperty("--title-zoom", titleZoom.toFixed(3));
+        scene.style.setProperty(
+          "--title-ink",
+          (1 - phase(scrollProgress, 0.025, 0.12)).toFixed(3),
+        );
+        scene.style.setProperty(
+          "--title-matte",
+          (1 - phase(scrollProgress, 0.178, 0.23)).toFixed(3),
+        );
+        const hintOpacity = 1 - phase(scrollProgress, 0.025, 0.105);
+        scene.style.setProperty("--cue-opacity", hintOpacity.toFixed(3));
+        if (hintOpacity > 0 !== cueShown) {
+          cueShown = hintOpacity > 0;
+          setCueVisible(cueShown);
+        }
       }
-      if (startPosition !== endPosition) {
-        const reframing = phase(progress, 0.19, 0.49);
-        surface.style.objectPosition = `${startPosition + (endPosition - startPosition) * reframing}% 50%`;
-      }
+      const approach = phase(progress, 0, 0.45);
+      const blend = phase(progress, 0.25, 0.46);
+      shot.style.transform = `scale(${1 + approach * 0.085})`;
+      still.style.opacity = String(blend);
+      still.style.transform = `scale(${1.08 - phase(progress, 0.25, 0.58) * 0.08})`;
 
+      if (progress < 0.58 && previousProgress >= 0 && previousProgress < 0.58)
+        return;
       const handoff = phase(progress, 0.649, 0.804);
       const black = phase(progress, 0.584, 0.751);
       const reveal = phase(progress, 0.603, 0.731);
@@ -235,17 +242,21 @@ export function Ride() {
       const position = scrollY;
       const next = clamp((position - sectionTop) / visibleTravel);
       target = next;
-      if (position >= sectionEnd) smoothed = next;
       schedule();
     }
 
+    function visibility() {
+      playback(target > 0.04 && lastProgress < 0.46);
+    }
+    document.addEventListener("visibilitychange", visibility);
     window.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measureScene);
     motionPreference.addEventListener("change", measureScene);
     measureScene();
     return () => {
       active = false;
-      frames?.dispose();
+      document.removeEventListener("visibilitychange", visibility);
+      video.pause();
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measureScene);
@@ -258,7 +269,7 @@ export function Ride() {
     const scene = stage.current;
     if (!root || !scene) return;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const step = reduced ? scene.clientHeight / 2 : scene.clientHeight * 0.96;
+    const step = reduced ? scene.clientHeight / 2 : scene.clientHeight * 0.68;
     film.current?.focus({ preventScroll: true });
     scrollTo({
       top: scrollY + root.getBoundingClientRect().top + step,
@@ -277,14 +288,33 @@ export function Ride() {
           tabIndex={-1}
           aria-label="A child looks out the window on a solo cab ride, then lifts their phone."
         >
+          <div className="ride-passenger" ref={passenger}>
+            <img
+              alt=""
+              src="/kavach/film/poster.webp"
+              width="960"
+              height="540"
+              fetchPriority="high"
+            />
+            <video
+              ref={clip}
+              muted
+              playsInline
+              preload="auto"
+              aria-hidden="true"
+              onPlaying={(event) =>
+                event.currentTarget.classList.add("is-playing")
+              }
+            />
+          </div>
           <img
+            ref={closeup}
+            className="ride-closeup"
+            src="/kavach/film/phone.webp"
             alt=""
-            src={ridePoster}
             width="960"
             height="540"
-            fetchPriority="high"
           />
-          <canvas ref={canvas} width="960" height="540" aria-hidden="true" />
         </div>
         <div className="ride-black" aria-hidden="true" />
         <div className="ride-title-cutout" aria-hidden="true">

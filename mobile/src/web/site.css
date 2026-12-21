@@ -71,12 +71,15 @@ p { line-height: 1.65; }
 .icon-download { --icon: url("/kavach/icons/arrow-line-down.svg"); }
 .icon-external { --icon: url("/kavach/icons/arrow-square-out.svg"); }
 
-.ride { min-height: 490svh; background: #000; position: relative; }
+.ride { min-height: 300svh; background: #000; position: relative; }
 .ride-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; isolation: isolate; display: grid; place-items: center; }
-.ride-film, .ride-film > *, .ride-black { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ride-film, .ride-film > *, .ride-passenger > *, .ride-black { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ride-film { z-index: -2; --film-start: 47%; --film-end: 47%; }
-.ride-film > * { object-fit: cover; object-position: var(--film-start) 50%; }
-.ride-film canvas { visibility: hidden; }
+.ride-passenger > * { object-fit: cover; object-position: var(--film-start) 50%; }
+.ride-passenger video { opacity: 0; transition: opacity 160ms linear; }
+.ride-passenger video.is-playing { opacity: 1; }
+.ride-closeup { object-fit: cover; object-position: var(--film-end) 50%; opacity: 0; }
+.ride-passenger, .ride-closeup { will-change: transform, opacity; }
 @media (max-aspect-ratio: 1/1) {
   .ride-film { --film-start: 59%; --film-end: 42%; }
 }
@@ -94,6 +97,7 @@ p { line-height: 1.65; }
 .ride-title-word {
   font: 900 min(17.5vw, 15.5rem)/.94 Archivo, Arial, sans-serif;
   letter-spacing: -.062em;
+  will-change: transform;
   transform: scale(var(--title-zoom, 1));
   transform-origin: 45.5% 54%;
 }
@@ -334,7 +338,8 @@ p { line-height: 1.65; }
   .ride { min-height: 200svh; }
   .ride-stage { position: relative; height: 200svh; grid-template-rows: repeat(2, 100svh); }
   .ride-film { height: 100svh; }
-  .ride-film canvas, .ride-black { display: none; }
+  .ride-passenger { transform: none !important; }
+  .ride-passenger video, .ride-closeup, .ride-black { display: none; }
   .ride-cue { bottom: calc(100svh + var(--cue-inset)); }
   .ride-phone { grid-row: 2; --reveal: 1; --screen-reveal: 1; --tap-depth: 0; }
 }

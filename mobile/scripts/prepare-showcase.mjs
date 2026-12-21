@@ -38,15 +38,7 @@ if (showcaseBundle) {
       if (location.hash) document.documentElement.setAttribute("data-section-link", "");
       const earlyImage = location.hash === "#download"
         ? document.querySelector('meta[name="kavach-apk-qr"]')?.content
-        : !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "/kavach/film/keyframes.avif" : null;
-      if (earlyImage && !location.hash) {
-        const film = document.createElement("link");
-        film.rel = "preload";
-        film.as = "fetch";
-        film.crossOrigin = "anonymous";
-        film.href = "/kavach/film/ride-v1.mp4";
-        document.head.append(film);
-      }
+        : !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "/kavach/film/phone.webp" : null;
       if (earlyImage) {
         const preload = document.createElement("link");
         preload.rel = "preload";

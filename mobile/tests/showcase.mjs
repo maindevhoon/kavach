@@ -8,34 +8,22 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
   });
-  // Measure source rectangles, since the canvas can upscale tiny previews
-  // to the same dimensions as the full-resolution poster.
+  const film = page.locator(".ride-passenger video");
   await page.addInitScript(() => {
-    window.rideSizes = [];
-    window.videoTimes = [];
-    const draw = CanvasRenderingContext2D.prototype.drawImage;
-    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
-      if (this.canvas.closest(".ride-film")) {
-        const source = args[0];
-        if (source instanceof HTMLVideoElement) {
-          window.videoTimes.push(source.currentTime);
-          window.rideSizes.push(source.videoWidth + "x" + source.videoHeight);
-        } else {
-          window.rideSizes.push(args[3] + "x" + args[4]);
-        }
-      }
-      return draw.apply(this, args);
-    };
+    window.seeks = 0;
+    document.addEventListener(
+      "seeking",
+      (event) => {
+        if (event.target instanceof HTMLVideoElement) window.seeks++;
+      },
+      true,
+    );
   });
-  async function checkFilmSize() {
-    const sizes = await page.evaluate(() => [...new Set(window.rideSizes)]);
-    assert.deepEqual(sizes, ["960x540"]);
-  }
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url);
   await page.waitForFunction(
-    () => document.querySelector(".ride-film img")?.naturalWidth > 0,
+    () => document.querySelector(".ride-passenger img")?.naturalWidth > 0,
   );
   const title = page.locator(".ride-title-ink");
   assert.equal(
@@ -71,7 +59,7 @@ try {
   await scrollRide(0);
   await cue.waitFor();
   await cue.click();
-  await page.locator(".ride-film canvas").waitFor({ state: "visible" });
+
   await page.waitForFunction(
     () =>
       Number(
@@ -85,38 +73,31 @@ try {
     "true",
   );
 
-  // Individual decoded frames must be reachable in both directions.
-  // The sparse fallback strip cannot satisfy this test.
-  await page.waitForFunction(() => window.videoTimes.length > 0);
-  await page.evaluate(() => {
-    window.videoTimes = [];
-  });
-  for (const destination of [0.63, 0.3]) {
-    await page.evaluate(
-      (target) =>
-        new Promise((resolve) => {
-          const distance =
-            document.querySelector(".ride").offsetHeight - innerHeight;
-          const from = scrollY;
-          const started = performance.now();
-          function frame(now) {
-            const fraction = Math.min(1, (now - started) / 1300);
-            window.scrollTo({
-              top: from + fraction * (target * distance - from),
-              behavior: "instant",
-            });
-            if (fraction < 1) requestAnimationFrame(frame);
-            else resolve();
-          }
-          requestAnimationFrame(frame);
-        }),
-      destination,
-    );
-    const times = await page.evaluate(() => window.videoTimes.splice(0));
-    console.log("Decoded video positions", new Set(times).size);
-    assert(new Set(times).size > 15);
-    assert.equal(times.at(-1) > times[0], destination === 0.63);
-  }
+  // Normal playback must advance with the scroll wheel stationary.
+  await page.waitForFunction(
+    () => document.querySelector(".ride-passenger video").currentTime > 0,
+  );
+  const playback = await film.evaluate((video) => ({
+    width: video.videoWidth,
+    height: video.videoHeight,
+    muted: video.muted,
+  }));
+  assert.deepEqual(playback, { width: 960, height: 540, muted: true });
+  await page.waitForFunction(
+    () => document.querySelector(".ride-passenger video").currentTime > 0.6,
+  );
+  const seeks = await page.evaluate(() => window.seeks);
+  await scrollRide(0.68);
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector(".ride-closeup")).opacity === "1",
+  );
+  await scrollRide(0.32);
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector(".ride-closeup")).opacity === "0",
+  );
+  assert.equal(await page.evaluate(() => window.seeks), seeks);
   await scrollRide(0.9);
   await page
     .locator(".ride-phone")
@@ -124,7 +105,6 @@ try {
     .waitFor();
   await scrollRide(0.99);
   await page.getByText("You’re checked in.", { exact: true }).waitFor();
-  await checkFilmSize();
   await page.reload();
   await cue.waitFor();
   await page.waitForFunction(
@@ -194,51 +174,27 @@ try {
     .waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  // Portrait playback should crop the same source as desktop.
-  await page.goto(url);
-  await page.locator(".ride-film img").waitFor();
-  const picture = page.locator(".ride-film canvas");
-  await scrollRide(0.22);
-  await picture.waitFor({ state: "visible" });
-  const before = await picture.evaluate((canvas) => canvas.toDataURL());
-  await scrollRide(0.52);
-  await page.waitForFunction(
-    (previousFrame) =>
-      document.querySelector(".ride-film canvas").toDataURL() !== previousFrame,
-    before,
-  );
-  await checkFilmSize();
-  await scrollRide(0);
-  await picture.waitFor({ state: "hidden" });
-  await cue.waitFor();
-
+  // The intro must still progress on a cold mobile visit without a video.
   await page.route("**/kavach/film/*.mp4", (route) => route.abort());
-  // With every detail sheet blocked, scroll across the film on the single
-  // full-size keyframe strip. The phone must still see different frames.
-  await page.route("**/kavach/film/*-*.webp", (route) => route.abort());
-  await page.goto(url);
+  await page.goto(url, { waitUntil: "domcontentloaded" });
   await cue.waitFor();
-  await scrollRide(0.32);
-  await picture.waitFor({ state: "visible" });
-  const start = await picture.evaluate((canvas) => canvas.toDataURL());
-  await scrollRide(0.48);
+  await scrollRide(0.3);
   await page.waitForFunction(
-    (first) =>
-      document.querySelector(".ride-film canvas").toDataURL() !== first,
-    start,
+    () => document.querySelector(".ride-passenger img").naturalWidth > 0,
   );
-  await checkFilmSize();
-  await page.unroute("**/kavach/film/*-*.webp");
-
-  // Recover with full-size sheets if both the video and strip fail.
-  await page.route("**/kavach/film/keyframes.avif", (route) => route.abort());
-  await page.goto(url);
+  await scrollRide(0.68);
+  await page.waitForFunction(() => {
+    const image = document.querySelector(".ride-closeup");
+    return image.naturalWidth > 0 && getComputedStyle(image).opacity === "1";
+  });
+  await scrollRide(0.9);
+  await page
+    .locator(".ride-phone")
+    .getByRole("button", { name: "I’m safe", exact: true })
+    .waitFor();
+  await scrollRide(0);
   await cue.waitFor();
-  await scrollRide(0.27);
-  await picture.waitFor({ state: "visible" });
-  await checkFilmSize();
   await page.unroute("**/kavach/film/*.mp4");
-  await page.unroute("**/kavach/film/keyframes.avif");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(url);
