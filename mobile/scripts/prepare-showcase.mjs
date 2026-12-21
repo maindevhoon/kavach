@@ -38,13 +38,13 @@ if (showcaseBundle) {
       if (location.hash) document.documentElement.setAttribute("data-section-link", "");
       const earlyImage = location.hash === "#download"
         ? document.querySelector('meta[name="kavach-apk-qr"]')?.content
-        : !location.hash ? "/kavach/film/preview-fast.webp" : null;
+        : !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "/kavach/film/wide-0.webp" : null;
       if (earlyImage) {
         const preload = document.createElement("link");
         preload.rel = "preload";
         preload.as = "image";
         preload.href = earlyImage;
-        preload.fetchPriority = "low";
+        preload.fetchPriority = location.hash ? "low" : "high";
         document.head.append(preload);
       }
     </script>

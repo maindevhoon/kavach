@@ -8,6 +8,21 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
   });
+  // Measure source rectangles, since the canvas can upscale tiny previews
+  // to the same dimensions as the full-resolution poster.
+  await page.addInitScript(() => {
+    window.rideSizes = [];
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+      if (this.canvas.closest(".ride-film"))
+        window.rideSizes.push(args[3] + "x" + args[4]);
+      return draw.apply(this, args);
+    };
+  });
+  async function checkFilmSize() {
+    const sizes = await page.evaluate(() => [...new Set(window.rideSizes)]);
+    assert.deepEqual(sizes, ["960x540"]);
+  }
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url);
@@ -46,6 +61,7 @@ try {
     .waitFor();
   await scrollRide(0.99);
   await page.getByText("You’re checked in.", { exact: true }).waitFor();
+  await checkFilmSize();
   await page.reload();
   await cue.waitFor();
   await page.waitForFunction(
@@ -115,11 +131,7 @@ try {
     .waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  // The quick preview must still scrub when larger frame sheets are unavailable.
-  await page.route("**/kavach/film/compact-*.webp", (route) => route.abort());
-  await page.route("**/kavach/film/preview-dense-*.webp", (route) =>
-    route.abort(),
-  );
+  // Portrait playback should crop the same source as desktop.
   await page.goto(url);
   await page.locator(".ride-film img").waitFor();
   const picture = page.locator(".ride-film canvas");
@@ -132,9 +144,19 @@ try {
       document.querySelector(".ride-film canvas").toDataURL() !== previousFrame,
     before,
   );
+  await checkFilmSize();
   await scrollRide(0);
   await picture.waitFor({ state: "hidden" });
   await cue.waitFor();
+
+  // Compact frames remain a recovery path if a full sheet fails.
+  await page.route("**/kavach/film/wide-*.webp", (route) => route.abort());
+  await page.goto(url);
+  await cue.waitFor();
+  await scrollRide(0.1);
+  await picture.waitFor({ state: "visible" });
+  assert(await page.evaluate(() => window.rideSizes.includes("640x360")));
+  await page.unroute("**/kavach/film/wide-*.webp");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(url);

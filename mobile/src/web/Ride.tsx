@@ -69,7 +69,7 @@ export function Ride() {
     if (!root || !scene || !container || !surface || !device) return;
 
     const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
-    const frames = createRideFrames(surface, schedule, scene.clientWidth < 760);
+    let frames: ReturnType<typeof createRideFrames>;
     let active = true;
     let raf = 0;
     let target = 0;
@@ -156,8 +156,10 @@ export function Ride() {
       );
       smoothed += Math.abs(delta) < 0.0008 ? delta : Math.sign(delta) * step;
       const progress = timelineAt(smoothed);
-      if (scrollY < sectionEnd && progress < 0.751)
+      if (scrollY < sectionEnd && progress < 0.751) {
+        frames ??= createRideFrames(surface, schedule);
         frames?.paint(frameAt(progress), Math.sign(delta) || direction);
+      }
       if (smoothed !== target) schedule();
       else lastTime = undefined;
       if (progress === lastProgress) return;
